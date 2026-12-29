@@ -1,0 +1,19 @@
+﻿Method,Route,Who,Fields or parameters,CSRF
+GET,/api/v1/session,public,"actor,csrfToken",no
+POST,/api/v1/accounts,public,"email,password",yes
+POST,/api/v1/session,public,"email,password",yes
+DELETE,/api/v1/session,signed,none,yes
+GET,/api/v1/devices,public,"q,ram,health,page,size",no
+GET,/api/v1/devices/{id},public,id,no
+POST,/api/v1/plans,public,"quantity,minRamGb,minHealth,budgetPaise,sameModel,q",yes
+GET,/api/v1/cart,buyer,none,no
+PUT,/api/v1/cart,buyer,"expectedVersion,deviceIds",yes
+POST,/api/v1/orders,buyer,"cartVersion,addressCode,Idempotency-Key",yes
+GET,/api/v1/orders,buyer,none,no
+GET,/api/v1/orders/{id},owner,id,no
+POST,/api/v1/orders/{id}/attempts,owner,"outcome,Idempotency-Key",yes
+POST,/api/v1/orders/{id}/cancel,owner,expectedVersion,yes
+GET,/api/v1/staff/orders,staff,status,no
+GET,/api/v1/staff/orders/{id},staff,id,no
+PATCH,/api/v1/staff/orders/{id},staff,"expectedVersion,nextStatus",yes
+GET,/api/v1/staff/report,staff,none,no

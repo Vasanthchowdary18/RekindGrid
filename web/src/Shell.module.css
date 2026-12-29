@@ -1,0 +1,6 @@
+.brand, .brand:hover {padding:0;border:0;background:transparent;display:flex;align-items:center}
+.email {max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:600px) {
+  .email {width:100%;order:-1}
+  .brand {width:100%}
+}

@@ -1,0 +1,1 @@
+Open the PDF first. Numbering begins after the cover. Baseline.txt contains editable text. API.csv defines routes. Inventory.csv contains synthetic source data. Acceptance.csv lists tests to implement, not completed results. Use Figma-Prompts.txt manually or with a design assistant. No executable app or native .fig file is included.

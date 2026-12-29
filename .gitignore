@@ -1,0 +1,33 @@
+# Build output
+web/node_modules/
+web/dist/
+server/target/
+release/
+tests/results/
+tests/node_modules/
+
+# Local database, caches, and runtime files
+.cache/
+data/
+tools/
+*.log
+*.pid
+
+# Local secrets and environment overrides
+.env
+.env.*
+!.env.example
+application-local.properties
+application-local.yml
+
+# Editors and operating system
+.idea/
+.vscode/
+*.iml
+Thumbs.db
+Desktop.ini
+.DS_Store
+.github/modernize/
+*.pem
+*.p12
+*-firebase-adminsdk-*.json

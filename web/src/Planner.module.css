@@ -1,0 +1,40 @@
+.wrap {margin:32px auto;max-width:1100px;overflow-wrap:anywhere}
+.wrap h1 {font-size:clamp(32px,4vw,48px);margin:12px 0 28px;letter-spacing:-.045em}
+.wrap h2 {font-size:24px;margin:0;line-height:1.25}
+.requirements {font-size:16px;margin:-10px 0 28px}
+.layout {display:grid;grid-template-columns:minmax(0,1.8fr) minmax(285px,1fr);align-items:start;gap:24px}
+.panel,.summary {padding:clamp(20px,3vw,36px);border-radius:16px;min-width:0}
+.panel {background:#fff;border:1px solid #dce3dc}
+.fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:28px 0 24px}
+.panel span {display:block;font-size:14px;font-weight:400;color:#465f56;margin-top:4px}
+.panel [role=alert] {color:#962832}
+.panel [aria-invalid=true] {border-color:#962832}
+.panel input:not([type=checkbox]) {width:100%}
+.toggle {display:flex;align-items:center;gap:14px;margin-top:24px;cursor:pointer}
+.toggle input {appearance:none;flex:none;width:46px;min-height:26px;padding:3px;margin:0;background:#63766e;border-radius:20px;border:0;cursor:pointer}
+.toggle input:before {content:"";display:block;width:20px;height:20px;border-radius:50%;background:white}
+.toggle input:checked {background:#123e34}
+.toggle input:checked:before {background:#d4fa83;transform:translateX(20px)}
+.summary {background:#123e34;color:white;display:grid;gap:16px}
+.summary small,.balance {color:#d4fa83}
+.summary strong {font-size:clamp(26px,3vw,40px);line-height:1.1}
+.summary p {margin:0;color:#e4f0e8;font-size:16px}
+.summary hr {border:0;border-top:1px solid #52776d;width:100%;margin:4px 0}
+.summary a {text-align:center}
+.warn {color:#ffe2b4}
+.row {display:grid;grid-template-columns:100px 1fr auto;gap:16px;align-items:center;padding:20px 4px;border:0;border-top:1px solid #dce3dc;border-radius:0;break-inside:avoid}
+.row:hover {background:#f6f7f3}
+.row b {font-size:18px}
+@media(max-width:920px){.layout {grid-template-columns:1fr}}
+@media(max-width:600px){
+  .wrap {margin:20px auto}
+  .fields {grid-template-columns:1fr;gap:16px}
+  .row {grid-template-columns:1fr;gap:4px}
+  .row>div:first-child {display:none}
+}
+@media print {
+  :global(header) nav,.summary button,.summary a {display:none}
+  .summary,.summary strong,.summary small,.summary p,.balance {background:white;color:black}
+  .layout {display:block}
+  .summary {break-inside:avoid}
+}

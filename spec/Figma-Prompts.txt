@@ -1,0 +1,70 @@
+11|DESIGN SYSTEM|Figma setup and master prompt
+!Create one Figma Design draft named RekindGrid RG-1.0. Use a single page with sections for tokens, components, buyer flow, staff flow and states. The prompts also work as manual design briefs without AI credits.
+Master prompt • prepend to every screen
+Design a working Indian refurbished laptop store for students and lab coordinators. Use an editorial product grid, dark pine text, warm white backgrounds, crisp device silhouettes and a lime primary action with dark text. Show INR and exact device IDs. Keep one dominant action. No fake reviews, countdown pressure, stock photography dependencies or decorative dashboards.
+Frames and spacing
+Desktop 1440 px, max content 1200, 12 columns and 24 px gutters. Mobile 390 px, 4 columns, 16 px margins and 12 px gutters. Also check 320 px. Use Auto Layout, an 8 px spacing scale, 16 px corner radius and minimum 44 px interactive targets. Stack price summaries above the mobile sticky action.
+Visual tokens
+Canvas #F6F7F3, surface #FFFFFF, ink #132D28, pine #123E34, lime #D4FA83, muted #465F56, error #962832. Use system UI or Inter. Desktop title 48/54, mobile 32/38, heading 24/32, body 16/24, label 14/20. Use text and icons together. Test contrast and 200% zoom.
+Components and delivery
+Create Header, DeviceCard, HealthMeter, StatusBadge, QuantityField, Summary, Timeline, Dialog and Notice. Supply default, focus, hover, disabled, busy and error variants. Name frames S01/D and S01/M through S20. Annotate keyboard order and API action. Connect the actions listed on the next pages using prototype links.
+
+S01   Discover   •   /
+Show the headline “One laptop or a whole lab?” with two routes, Shop laptops and Build a lab kit. Feature three available device cards. Link to S02 and S04. Collapse cards into one column and preserve both actions. Show a retry notice if the catalogue is offline.
+
+S02   Catalogue   •   /devices
+Build a search row, RAM and battery filters, result count, paginated three-column grid and price-then-ID order. Show model, CPU, exact ID, health and price. Mobile filters open in a sheet. Link cards to S03. Add skeletons and a no-match reset.
+
+S03   Device passport   •   /devices/:id
+Use a large laptop silhouette and a specification table. Show #111, Latitude 5420, 16 GB, 256 GB, 93% health, Excellent and ₹23,700. Explain cosmetic grade. Add to cart opens S07. Disable unavailable or already selected units and offer S02.
+
+S04   Lab requirements   •   /planner
+Place quantity, minimum RAM, health, budget, optional query and Same model switch in a guided form. Seed 3, 16 GB, 91%, ₹80,000 and mixed models. Explain minimums next to controls. Validate inline, preserve values and send Find kit to S05 or S06.
+
+S05   Recommended kit   •   /planner/result
+List #111, #112 and #103 with costs and minimum checks. Show ₹77,000 total and ₹3,000 remaining. Explain the lowest-cost selection in one sentence. Confirm before replacing an existing cart. Continue to S07. Back edits S04.
+
+S06   Unmet constraints   •   /planner/result
+Design two variants. Show ₹7,000 missing at ₹70,000 budget. In same-model mode explain that only two qualify per best family. Disable purchase, preserve inputs and offer Edit requirements. Never apply a reduced requirement automatically.
+
+S07   Cart review   •   /cart
+List unique device IDs without quantity steppers. Allow removal and link each item to S03. Show an empty state and warning that stock is unreserved. Display the total and Continue. Route guests to S08 and buyers to S10. Route stale carts to S14.
+
+S08   Sign in   •   /login
+Use a compact form with email, password reveal, “Use demo details only” and Create account to S09. Keep the intended internal destination. Show generic failure, cooldown and loading. After success offer to merge guest selections, then review S07.
+
+S09   Create account   •   /register
+Show email, password requirements and confirmation. Include a warning against real credentials. No role selector. Focus the first invalid field. Successful registration opens S08 with a confirmation notice. Provide an existing-account link.
+
+S10   Reserve devices   •   /checkout
+Render the item summary, price, two fictional campus address choices and a plain-language ten-minute hold policy. No free-text personal address. Reserve once opens S11. Lock the action during submission. Stock conflict goes to S14.
+
+S11   Payment simulator   •   /orders/:id/pay
+Show order reference, total, server-derived minutes remaining, no-money warning and explicit Simulate approval or Simulate decline actions. Allow cancellation with confirmation. Approval opens S12, decline S13 and expired hold S14. No card fields.
+
+S12   Payment recorded   •   /orders/:id/receipt
+Show Paid • simulated, exact devices, reference and total. Avoid implying shipment. Link Track order to S16 and My orders to S15. Refresh reads status without sending another payment.
+
+S13   Declined or unknown   •   /orders/:id/pay
+Create two variants. Declined keeps the active timer and offers a fresh attempt. Unknown response disables payment and offers Check status. Route paid to S12, active to S11 and expired to S14. Announce changes politely.
+
+S14   Inventory recovery   •   /cart or /orders/:id
+For stock conflict, flag the affected unit, keep valid rows and offer remove or replan. For expiry or cancellation, show the terminal state and release explanation. Return to S04 with copied filters if available. Do not silently rebook.
+
+S15   My orders   •   /orders
+Show newest orders first with date in IST, total, device count, status and short ID. Resume an active hold at S11. Other orders open S16. Include no-orders CTA to S02 and Sign out to S01. Collapse rows into cards on mobile.
+
+S16   Order timeline   •   /orders/:id
+Display original item snapshots, campus, total and only recorded events with IST times. Highlight the current state. Include cancelled and expired variants. Provide a privacy-safe missing-order state. Re-fetch on focus and allow manual refresh.
+
+S17   Staff queue   •   /staff/orders
+Create a compact operations table for Paid, Packed and Shipped. Filter by state, show oldest first, device count and open S18. Link Reports to S19. Include no-work, loading and forbidden S20 variants. Use stacked mobile work cards.
+
+S18   Fulfilment check   •   /staff/orders/:id
+Show order device numbers, simulated address and current state. Offer one legal action, such as Mark packed. Confirm with a dialog listing affected IDs. On stale version reload the row and explain another operator changed it. Return to S17.
+
+S19   Operations report   •   /staff/report
+Show counts by order state and paid value across Paid, Packed, Shipped and Delivered. Label money as simulated. Include as-of time, delayed projection warning, refresh and accessible data table. Provide empty and offline states.
+
+S20   Access and outage   •   /error
+Create reusable variants for session expired, forbidden, missing page and service offline. Give a short cause, reference ID when available and one safe recovery action. Return to S08 for expired sessions or S01 for denied access. Never expose stack traces.

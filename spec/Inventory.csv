@@ -1,0 +1,25 @@
+﻿device_id,model,cpu,ram_gb,ssd_gb,health,grade,price_paise
+101,ThinkPad T14,Ryzen 5 Pro,16,512,83,Good,2690000
+102,ThinkPad T14,Ryzen 5 Pro,16,512,87,Good,2780000
+103,ThinkPad T14,Ryzen 5 Pro,16,512,91,Excellent,2870000
+104,ThinkPad T14,Ryzen 5 Pro,16,512,95,Excellent,2960000
+105,MacBook Air,Apple M1,8,256,84,Good,3450000
+106,MacBook Air,Apple M1,8,256,88,Good,3540000
+107,MacBook Air,Apple M1,8,256,92,Excellent,3630000
+108,MacBook Air,Apple M1,8,256,96,Excellent,3720000
+109,Latitude 5420,Core i5,16,256,85,Good,2190000
+110,Latitude 5420,Core i5,16,256,89,Good,2280000
+111,Latitude 5420,Core i5,16,256,93,Excellent,2370000
+112,Latitude 5420,Core i5,16,256,97,Excellent,2460000
+113,EliteBook 840,Core i7,32,512,86,Good,3640000
+114,EliteBook 840,Core i7,32,512,90,Good,3730000
+115,EliteBook 840,Core i7,32,512,94,Excellent,3820000
+116,EliteBook 840,Core i7,32,512,98,Excellent,3910000
+117,ThinkPad X13,Ryzen 7 Pro,16,512,83,Good,2890000
+118,ThinkPad X13,Ryzen 7 Pro,16,512,87,Good,2980000
+119,ThinkPad X13,Ryzen 7 Pro,16,512,91,Excellent,3070000
+120,ThinkPad X13,Ryzen 7 Pro,16,512,95,Excellent,3160000
+121,VivoBook 15,Core i3,8,256,84,Good,1680000
+122,VivoBook 15,Core i3,8,256,88,Good,1770000
+123,VivoBook 15,Core i3,8,256,92,Excellent,1860000
+124,VivoBook 15,Core i3,8,256,96,Excellent,1950000

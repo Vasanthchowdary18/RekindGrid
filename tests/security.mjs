@@ -1,0 +1,32 @@
+import {Buyer,provision,log,key,origin,sql} from './support.mjs'
+import assert from 'node:assert/strict'
+const buyer=new Buyer()
+const creds=await provision()
+await buyer.login(creds)
+const valid={quantity:3,minRamGb:16,minHealth:91,budgetPaise:8000000,sameModel:false}
+for(const bad of [{quantity:0},{quantity:25},{budgetPaise:201},{minHealth:101},{minRamGb:12},{q:'x'.repeat(61)}])
+  await buyer.call('plans',{...valid,...bad},422)
+await buyer.call('plans',{...valid,quantity:2.4},400)
+await buyer.call('plans',{...valid,q:'x'.repeat(33000)},413)
+const anon=new Buyer()
+await anon.call('orders',null,401)
+await anon.call('cart',null,401)
+const unseen=await fetch(origin+'/api/v1/no-such-path')
+assert.equal(unseen.status,404)
+assert.ok(unseen.headers.get('content-type').includes('application/json'))
+assert.ok(unseen.headers.get('cache-control').includes('no-store'))
+const poisoned={email:'bad-'+key()+'@example.test',password:key()}
+await anon.session()
+for(let i=0;i<5;i++) await anon.call('session',poisoned,401)
+await anon.call('session',poisoned,429)
+const cart=await buyer.cart([117,118])
+const id=key()
+const request=()=>buyer.reserve(cart.version,id)
+const [first,again]=await Promise.all([request(),request()])
+assert.equal(first.id,again.id)
+const path='orders/'+first.id
+await buyer.call(path+'/attempts',{outcome:'DECLINE'},200,'POST',id)
+await buyer.call(path+'/attempts',{outcome:'APPROVE'},409,'POST',id)
+await buyer.call(path+'/cancel',{expectedVersion:0})
+assert.equal(sql("SELECT count(*) FROM device WHERE active_order_id='"+first.id+"'"),'0')
+log('Additional checks passed: validation, size limit, JSON 404, unauthenticated access, cooldown, parallel reservation replay, changed payment key, release of multiple units')

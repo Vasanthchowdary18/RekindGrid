@@ -1,0 +1,61 @@
+body {margin:0}
+main,article,.split>*,.stack,.item>*,.orderList a>*,header nav {min-width:0;overflow-wrap:anywhere}
+button,a {touch-action:manipulation}
+a {display:inline-flex;align-items:center;justify-content:center}
+header nav a:not(.primary) {border-color:transparent;padding-inline:10px}
+header nav.actions {gap:6px}
+header .primary,.primary {border-color:#b1d862}
+.primary:hover,.hero .primary:hover {background:#c3ef64}
+.split {display:grid;grid-template-columns:minmax(0,1.8fr) minmax(290px,1fr);gap:24px;align-items:start}
+.bill,.stack,.orderList {display:grid;gap:16px}
+.bill {background:#123e34;color:white;padding:28px;border-radius:16px}
+.bill p,.bill small {color:#f6f7f3;margin:0}
+.bill select {color:#132d28}
+.bill button:disabled {color:#fff}
+.bill .primary {color:#132d28}
+.bill [role=alert],.notice {color:#132d28;background:#edf4e9;padding:16px;border-radius:12px}
+.notice {margin-bottom:16px}
+.notice h3 {margin:0}
+.item,.orderList a {display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.item {padding:18px 0;border-bottom:1px solid #dae5dd}
+.item:last-child {border:0}
+.item a {border:none;padding:0;text-align:left;justify-content:flex-start;min-height:44px}
+.item p,.orderList p,.history p {margin:2px 0}
+.item small {font-weight:500;color:#465f56}
+.item>div:last-child {display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.item button {font-size:14px}
+.orderList {margin-top:22px}
+.orderList a {background:white;border-color:#dae5dd;border-radius:16px;padding:20px}
+.orderList a:hover {border-color:#123e34}
+.badge {border-radius:30px;background:#e3efe5;padding:6px 14px;color:#123e34;font-size:14px;font-weight:650;text-transform:capitalize}
+.HELD {background:#fff0cd;color:#604402}
+.EXPIRED,.CANCELLED {background:#fae6e2;color:#862d28}
+.DELIVERED,.PAID {background:#d4fa83}
+.history {list-style:none;padding-left:6px}
+.history li {position:relative;padding:0 0 16px 20px;border-left:2px solid #dae5dd;text-transform:capitalize}
+.history li:before {content:'';position:absolute;top:6px;left:-7px;width:12px;height:12px;border-radius:50%;background:#648277}
+.history li:last-child {border-color:transparent;padding-bottom:0}
+.history li:last-child:before {background:#123e34;outline:3px solid #d4fa83}
+table {width:100%;border-collapse:collapse;text-align:left}
+caption {text-align:left;font-size:22px;font-weight:650;margin-bottom:16px}
+td,th {border-bottom:1px solid #dae5dd;padding:14px 4px}
+td:last-child,th:last-child {text-align:right}
+@media(max-width:850px){
+  .split {grid-template-columns:1fr;gap:16px}
+  header {gap:8px}
+  header nav.actions {width:100%;justify-content:flex-start}
+  .bill {padding:20px}
+  .item,.orderList a {gap:10px}
+  .item>div:last-child {width:100%;justify-content:space-between}
+}
+@media(max-width:480px){
+  header nav.actions a,header nav.actions button {font-size:14px;padding:8px}
+  header nav.actions {gap:4px}
+  article {padding:16px}
+  .orderList a>div {width:100%}
+  .bar {gap:8px}
+  .account {grid-template-columns:minmax(0,1fr)}
+  .passport {grid-template-columns:minmax(0,1fr)}
+  .filters {grid-template-columns:minmax(0,1fr)}
+}
+@media print {header nav,button,.actions {display:none}}

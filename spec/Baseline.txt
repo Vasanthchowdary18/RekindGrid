@@ -1,0 +1,252 @@
+01|DECISION RECORD|What ships in version 1
+!RekindGrid helps a buyer select exact refurbished laptops. A lab coordinator can request the lowest-cost set that meets a specification, reserve it and track fulfilment.
+Scope freeze • RG-1.0 • 26 December 2026
+The release contains a single merchant, one India catalogue, INR, one location, 24 synthetic devices, one simulated payment per successful order and staff-operated fulfilment. No real money, real addresses or sales. All required functionality runs locally after installation.
+Preserve the reference
+The existing Flask, Jinja and SQLite app is a working prototype. Keep its ZIP intact. Build the Java version alongside it in a new repository. Reuse the behaviour and fictional fixtures only. There is no account, password or order migration. Do not edit the prototype during development.
+Fixed exclusions
+No live payments, AWS, paid APIs, subscriptions, delivery partner, tax engine, refund settlement, marketplace sellers, chatbot, mobile app, Kafka, Redis or Kubernetes. No automatic purchase or paid Figma generation. The reference Razorpay test path stays in the prototype.
+Change control
+Tag this baseline spec-v1.0. Work from acceptance IDs. Preserve screens, URLs, contract fields and existing records. Fix defects behind the contract and add regression tests. Never rewrite applied migrations. Document incompatible or security-critical changes before proceeding. New requests go into a separate backlog.
+How to read the pack
+02–05 cover technology, architecture and data. 06–10 specify behaviour. 11–16 define design and screen prompts. 17–20 cover development and release. The companion ZIP contains editable text, fixtures and checklists.
+
+
+
+02|STACK|The technology baseline
+!Use a modular monolith. Separate code ownership and tests by business capability, then ship one executable JAR and one database. This keeps a multi-device reservation inside one transaction.
+Web application
+React 19 + TypeScript strict + Vite on Node 24. React Router for navigation, TanStack Query for remote data, React Hook Form + Zod for forms, CSS Modules with shared variables for styling. Use the URL for shareable filters and a server cart for authenticated users. Avoid duplicate global stores.
+Java application
+OpenJDK 25, Spring Boot 4.2.0, Maven Wrapper 3.9.x. Spring MVC for JSON, Spring Security for sessions and CSRF, Jakarta Validation for input, JdbcClient for parameterized queries, Spring transactions for all writes. Use Boot dependency management. ArchUnit checks package boundaries.
+Database and search
+PostgreSQL 17 with Flyway and its PostgreSQL support module. Use pg_trgm for typo-tolerant model search, B-tree indexes for prices and locking, and JSONB for event payloads. Use plain substring search for one or two characters. No external vector or search server.
+Test and operate
+JUnit Jupiter, MockMvc, ArchUnit, native isolated PostgreSQL test database, Vitest, React Testing Library, Playwright Chromium, k6 and Actuator. Use structured application logs. Run tests locally without hosted minutes. A Dockerfile and cloud preview are optional packaging exercises.
+Version policy
+These are design pins, not an installed lockfile. At gate 0 resolve compatible stable frontend packages once, commit package-lock.json, exact Maven parent, plugin versions and wrapper checksum. Use npm ci thereafter. Keep a dependency report. Stop for a failing compatibility or security gate.
+
+
+
+03|SYSTEM DESIGN|One origin, six modules
+!The browser talks to one origin. In development Vite proxies /api to Spring. For a demo, Spring serves the built React files and the API. Only the server knows database credentials.
+@architecture
+Dependency boundaries
+Identity owns sessions and roles. Catalogue owns models, unit specifications and prices. Planner reads a catalogue interface. Cart owns selections. Orders owns reservations, payment attempts and fulfilment. Reporting consumes order events. Keep other modules out of internal packages.
+Routing and recovery
+Return index.html for known browser routes on refresh. Unknown API routes return JSON 404. Cache hashed assets only. Disable shared caching on private responses. After a restart, recover holds, event work and order status from PostgreSQL. Reauthenticate if the session was lost.
+
+
+
+04|DATA MODEL|Store each device once
+!Model describes a product family. Device describes one physical machine. Order lines preserve the exact quote even if the catalogue changes later.
+@data
+Keys and invariants
+Use UUIDs for accounts, carts, orders and attempts. Device IDs are positive integers. Email is normalized and unique. One active cart per buyer. Device rows own active_order_id, which is nullable and references orders. An expired device can appear on multiple historical lines.
+Required constraints
+Composite keys on cart_item(cart_id, device_id) and order_line(order_id, device_id). Require RAM and SSD above zero, health 0–100 and price_paise above zero. Enforce one successful attempt per order via a partial unique index. Store UTC timestamps and display Asia/Kolkata.
+
+
+
+05|PERSISTENCE|Schema and migration rules
+!Use bigint paise everywhere money crosses the API. ₹77,000 is 7700000 paise. Restrict amounts to safe integer ranges. Shipping and tax adjustments are zero for this simulation.
+V001 • Identity and stock
+account(id, email, password_hash, role, created_at). role in BUYER or STAFF. model(id, name, cpu). device(id, model_id, ram_gb, ssd_gb, health, grade, price_paise, version, active_order_id). Add the order reference after creating orders. Grade is Good or Excellent.
+V002 • Selection and checkout
+cart(id, buyer_id, version). cart_item(cart_id, device_id, quoted_paise). orders(id, buyer_id, demo_address, total_paise, status, expires_at, created_at, version). order_line(order_id, device_id, price_paise, snapshot_json). Snapshot model, CPU, grade, health and dimensions.
+V003 • Payments and audit
+attempt(id, order_id, outcome, created_at). request_key(actor_id, operation, key, body_hash, result_id, response_code), unique on first three. order_event(id, order_id, seq, status, actor_id, created_at), unique order and sequence. outbox(id, event_id, payload, available_at, tries, sent_at). processed(event_id, consumer) is unique.
+V004 • Read paths
+Index orders(buyer_id, created_at DESC, id), held orders by expires_at, free devices by price_paise and id, unsent events by available_at. Use GIN gin_trgm_ops on lower(model.name). Report projection stores order_id, last_seq, status and total_paise. Inspect EXPLAIN ANALYZE on synthetic data.
+Demo data only
+Load the supplied CSV through a separate demo profile once. Upsert missing IDs only. Never reset ownership on boot. Test an empty database and a second startup. Use a database backup before any migration.
+
+
+
+06|BUSINESS LOGIC|How the lab planner works
+!Find exactly N available devices with the lowest total price. Each device can appear once. The buyer can permit mixed models or require a single model family.
+Inputs and validation
+Quantity 1–24, minimum RAM from 8, 16 or 32 GB, battery 0–100%, budget ₹1–₹1,00,00,000 entered as whole rupees, optional model or CPU query up to 60 characters. Validate on both client and server. Do not silently relax a constraint.
+Mixed models
+Filter available rows using every minimum. Sort by price then device ID. Take the first N. Every replacement outside that prefix costs at least as much as the removed item. This proves minimum cost under additive pricing and independent eligibility. Sorting costs O(M log M) for M candidates.
+One model
+Group eligible units by model ID. Take each qualifying group’s cheapest N. Compare totals and then ordered device IDs lexicographically. If no group qualifies show the largest group size. If a kit exceeds budget, return its cost and shortfall with the action disabled.
+Reference example
+3 devices, 16 GB, 91%, ₹80,000. #111 costs ₹23,700, #112 costs ₹24,600 and #103 costs ₹28,700. Total ₹77,000. Remaining ₹3,000. At ₹70,000 the gap is ₹7,000. With the same minimums no single model supplies three devices in this fixture.
+Inventory changes
+Recommendations are quotes. Recheck stock on cart replacement and checkout. Preserve the user’s filters on conflict. Require explicit confirmation for replacements. Never substitute another device automatically.
+
+
+
+07|TRANSACTIONS|Two buyers, one laptop
+!The winner is the first valid transaction to lock and commit all requested devices. The losing order receives HTTP 409 and no partial hold.
+@sequence
+Locking protocol
+Use READ COMMITTED. Claim the idempotency key, lock the buyer cart, then SELECT device rows ORDER BY id FOR UPDATE. Re-read price, owner and count under lock. If any item fails, roll back the entire transaction. Keep SQL transactions short. Never call an external service inside them.
+Expiry and contention
+Use the database clock after acquiring locks. Hold for exactly 600 seconds. A worker checks every 15 seconds and also runs on startup. Expire one held order at a time, locking the order then its devices by ID. Free only rows still owned by it. Until cleanup, stale stock remains unavailable. Retry deadlocks twice with jitter, then return 503.
+
+
+
+08|LIFECYCLE|Payment and fulfilment
+!Every screen must say “Simulation • No money moves”. Use named simulator outcomes. Never request a card number, UPI PIN, payment credentials or a real delivery address.
+States and permissions
+HELD → PAID → PACKED → SHIPPED → DELIVERED. HELD → EXPIRED at or after the deadline. HELD → CANCELLED only by its buyer before the deadline. A decline leaves the hold intact. Only staff can advance one step after PAID. No paid cancellation in this release.
+Idempotency and races
+Reserve and pay require separate UUID Idempotency-Key values. Reuse a key on network retry with identical input. Replay the recorded result for matching actor, operation and body. Reject changed input with 409. A deliberate second attempt after decline needs a new key. Lock the order before testing state and expiry. A stale success can never revive an expired order.
+Atomic side effects
+Write status, order_event and outbox in the same commit. Keep devices assigned through delivery. Cancellation and expiry release them. A declined attempt records the outcome without changing the order status. Clear the cart and advance its version only after a successful reservation.
+Reliable reporting
+Poll due rows in batches of 20 with FOR UPDATE SKIP LOCKED. Write processed marker, projection and sent_at atomically. Ignore older sequence numbers. Retry failures after 5, 30, 120 and 600 seconds. At the fifth failure park the event for manual replay. Show a data-as-of timestamp on reports.
+Recovery scenario
+If the success response is lost, fetch the order before opening another attempt. If the timer ends, ask the server for status. Never infer payment from browser navigation or a countdown.
+
+
+
+09|API CONTRACT|Browser to server
+!Prefix every route with /api/v1. Use UTF-8 JSON. All unsafe methods require a session CSRF token. Return ISO 8601 UTC dates, opaque order IDs and integer paise. See the route matrix in the ZIP.
+Session and catalogue
+GET /session returns actor or null and csrfToken. POST /accounts creates a buyer. POST /session signs in. DELETE /session signs out. Re-fetch the session after identity changes. GET /devices supports q, ram, health, page and size. Page starts at 0, size 12 with a maximum of 24. GET /devices/{id} returns its passport and availability.
+Planning and cart
+POST /plans accepts quantity, minRamGb, minHealth, budgetPaise, sameModel and q. Return outcome, items, totalPaise, gapPaise and eligibleCount. GET /cart returns version, items and totalPaise. PUT /cart replaces all lines using expectedVersion and deviceIds. Empty list clears the cart. Reject duplicates.
+Buyer orders
+POST /orders accepts cartVersion and addressCode. Only DEMO_PUNE or DEMO_HYD are valid. GET /orders lists owned orders newest first. GET /orders/{id} includes lines, version, status, serverTime, expiresAt and events. POST /orders/{id}/attempts accepts outcome APPROVE or DECLINE. POST /orders/{id}/cancel accepts expectedVersion.
+Staff and errors
+GET /staff/orders filters by status. GET /staff/orders/{id} returns the fulfilment detail. PATCH /staff/orders/{id} accepts expectedVersion and nextStatus. GET /staff/report returns counts and asOf. Use 400 for malformed requests, 401 for sign-in, 403 for permission or CSRF, 404 for hidden orders, 409 for conflicts, 422 for invalid values, 429 for throttling and 503 for unavailable dependencies.
+
+
+
+10|SECURITY|Trust boundaries and failures
+!Treat browser data as untrusted. Authentication identifies the actor. Every order read and mutation must separately verify ownership or the required staff role.
+Session rules
+Use Spring Security with server-side sessions, a 30-minute idle timeout, session ID rotation at login and invalidation at logout. HttpOnly and SameSite=Lax cookies. Secure on HTTPS. Permit insecure transport only on loopback development. Send X-CSRF-TOKEN on writes, including sign-in. Keep cookies and tokens out of localStorage.
+Account rules
+Use Spring’s adaptive password encoder with an explicit algorithm identifier and calibrated work factor. Accept 12–64 characters with a matching byte limit for the chosen encoder. Return generic credential errors. Rate-limit login attempts per account and IP with a temporary cooldown. Assign staff by a local operator command only. Never accept a role from registration.
+Browser and privacy
+Restrict scripts and data requests to the same origin. Escape text, parameterize SQL, whitelist sort keys, reject unknown write fields and cap JSON at 32 KB. Log request ID, route template, duration and outcome. Exclude passwords, tokens, email, addresses and raw request bodies. Use only invented identities and locations.
+Example recovery
+A conflict returns { "code": "STOCK_CHANGED", "deviceIds": [111], "requestId": "demo-17" }. Keep the cart open, label the unavailable unit, allow removal or rerun the planner. On 503 preserve the form. Retry writes only with the original key or after checking authoritative state.
+Security gate
+Test a forged price, cross-account order ID, missing CSRF token, expired session, duplicate callback and buyer calling staff endpoints. Deny access even if a user manually visits a hidden route.
+
+11|DESIGN SYSTEM|Figma setup and master prompt
+!Create one Figma Design draft named RekindGrid RG-1.0. Use a single page with sections for tokens, components, buyer flow, staff flow and states. The prompts also work as manual design briefs without AI credits.
+Master prompt • prepend to every screen
+Design a working Indian refurbished laptop store for students and lab coordinators. Use an editorial product grid, dark pine text, warm white backgrounds, crisp device silhouettes and a lime primary action with dark text. Show INR and exact device IDs. Keep one dominant action. No fake reviews, countdown pressure, stock photography dependencies or decorative dashboards.
+Frames and spacing
+Desktop 1440 px, max content 1200, 12 columns and 24 px gutters. Mobile 390 px, 4 columns, 16 px margins and 12 px gutters. Also check 320 px. Use Auto Layout, an 8 px spacing scale, 16 px corner radius and minimum 44 px interactive targets. Stack price summaries above the mobile sticky action.
+Visual tokens
+Canvas #F6F7F3, surface #FFFFFF, ink #132D28, pine #123E34, lime #D4FA83, muted #465F56, error #962832. Use system UI or Inter. Desktop title 48/54, mobile 32/38, heading 24/32, body 16/24, label 14/20. Use text and icons together. Test contrast and 200% zoom.
+Components and delivery
+Create Header, DeviceCard, HealthMeter, StatusBadge, QuantityField, Summary, Timeline, Dialog and Notice. Supply default, focus, hover, disabled, busy and error variants. Name frames S01/D and S01/M through S20. Annotate keyboard order and API action. Connect the actions listed on the next pages using prototype links.
+
+12|FIGMA   /   1 OF 5|Shop and inspect
+!Use the master prompt on page 11. Produce desktop and mobile frames for each screen. Keep IDs and links consistent across both sizes.
+S01   Discover   •   /
+Show the headline “One laptop or a whole lab?” with two routes, Shop laptops and Build a lab kit. Feature three available device cards. Link to S02 and S04. Collapse cards into one column and preserve both actions. Show a retry notice if the catalogue is offline.
+S02   Catalogue   •   /devices
+Build a search row, RAM and battery filters, result count, paginated three-column grid and price-then-ID order. Show model, CPU, exact ID, health and price. Mobile filters open in a sheet. Link cards to S03. Add skeletons and a no-match reset.
+S03   Device passport   •   /devices/:id
+Use a large laptop silhouette and a specification table. Show #111, Latitude 5420, 16 GB, 256 GB, 93% health, Excellent and ₹23,700. Explain cosmetic grade. Add to cart opens S07. Disable unavailable or already selected units and offer S02.
+S04   Lab requirements   •   /planner
+Place quantity, minimum RAM, health, budget, optional query and Same model switch in a guided form. Seed 3, 16 GB, 91%, ₹80,000 and mixed models. Explain minimums next to controls. Validate inline, preserve values and send Find kit to S05 or S06.
+
+13|FIGMA   /   2 OF 5|Plan and choose
+!Use the master prompt on page 11. Produce desktop and mobile frames for each screen. Keep IDs and links consistent across both sizes.
+S05   Recommended kit   •   /planner/result
+List #111, #112 and #103 with costs and minimum checks. Show ₹77,000 total and ₹3,000 remaining. Explain the lowest-cost selection in one sentence. Confirm before replacing an existing cart. Continue to S07. Back edits S04.
+S06   Unmet constraints   •   /planner/result
+Design two variants. Show ₹7,000 missing at ₹70,000 budget. In same-model mode explain that only two qualify per best family. Disable purchase, preserve inputs and offer Edit requirements. Never apply a reduced requirement automatically.
+S07   Cart review   •   /cart
+List unique device IDs without quantity steppers. Allow removal and link each item to S03. Show an empty state and warning that stock is unreserved. Display the total and Continue. Route guests to S08 and buyers to S10. Route stale carts to S14.
+S08   Sign in   •   /login
+Use a compact form with email, password reveal, “Use demo details only” and Create account to S09. Keep the intended internal destination. Show generic failure, cooldown and loading. After success offer to merge guest selections, then review S07.
+
+14|FIGMA   /   3 OF 5|Account and checkout
+!Use the master prompt on page 11. Produce desktop and mobile frames for each screen. Keep IDs and links consistent across both sizes.
+S09   Create account   •   /register
+Show email, password requirements and confirmation. Include a warning against real credentials. No role selector. Focus the first invalid field. Successful registration opens S08 with a confirmation notice. Provide an existing-account link.
+S10   Reserve devices   •   /checkout
+Render the item summary, price, two fictional campus address choices and a plain-language ten-minute hold policy. No free-text personal address. Reserve once opens S11. Lock the action during submission. Stock conflict goes to S14.
+S11   Payment simulator   •   /orders/:id/pay
+Show order reference, total, server-derived minutes remaining, no-money warning and explicit Simulate approval or Simulate decline actions. Allow cancellation with confirmation. Approval opens S12, decline S13 and expired hold S14. No card fields.
+S12   Payment recorded   •   /orders/:id/receipt
+Show Paid • simulated, exact devices, reference and total. Avoid implying shipment. Link Track order to S16 and My orders to S15. Refresh reads status without sending another payment.
+
+15|FIGMA   /   4 OF 5|Recovery and history
+!Use the master prompt on page 11. Produce desktop and mobile frames for each screen. Keep IDs and links consistent across both sizes.
+S13   Declined or unknown   •   /orders/:id/pay
+Create two variants. Declined keeps the active timer and offers a fresh attempt. Unknown response disables payment and offers Check status. Route paid to S12, active to S11 and expired to S14. Announce changes politely.
+S14   Inventory recovery   •   /cart or /orders/:id
+For stock conflict, flag the affected unit, keep valid rows and offer remove or replan. For expiry or cancellation, show the terminal state and release explanation. Return to S04 with copied filters if available. Do not silently rebook.
+S15   My orders   •   /orders
+Show newest orders first with date in IST, total, device count, status and short ID. Resume an active hold at S11. Other orders open S16. Include no-orders CTA to S02 and Sign out to S01. Collapse rows into cards on mobile.
+S16   Order timeline   •   /orders/:id
+Display original item snapshots, campus, total and only recorded events with IST times. Highlight the current state. Include cancelled and expired variants. Provide a privacy-safe missing-order state. Re-fetch on focus and allow manual refresh.
+
+16|FIGMA   /   5 OF 5|Staff and support
+!Use the master prompt on page 11. Produce desktop and mobile frames for each screen. Keep IDs and links consistent across both sizes.
+S17   Staff queue   •   /staff/orders
+Create a compact operations table for Paid, Packed and Shipped. Filter by state, show oldest first, device count and open S18. Link Reports to S19. Include no-work, loading and forbidden S20 variants. Use stacked mobile work cards.
+S18   Fulfilment check   •   /staff/orders/:id
+Show order device numbers, simulated address and current state. Offer one legal action, such as Mark packed. Confirm with a dialog listing affected IDs. On stale version reload the row and explain another operator changed it. Return to S17.
+S19   Operations report   •   /staff/report
+Show counts by order state and paid value across Paid, Packed, Shipped and Delivered. Label money as simulated. Include as-of time, delayed projection warning, refresh and accessible data table. Provide empty and offline states.
+S20   Access and outage   •   /error
+Create reusable variants for session expired, forbidden, missing page and service offline. Give a short cause, reference ID when available and one safe recovery action. Return to S08 for expired sessions or S01 for denied access. Never expose stack traces.
+
+17|BUILD PLAN|Start on Windows
+!Use a new folder on D. The observed machine has Java 25.0.2 and Node 24.14.0. Maven and psql were not found on PATH. Check installations before adding tools. The existing prototype remains untouched.
+Gate 0 • Check the machine
+Run Get-PSDrive C,D and java -version, javac -version, node -v, npm -v and psql --version in PowerShell. Verify a JDK, not only a runtime. Leave headroom for Windows temporary files. Use D for the repository, PostgreSQL data and caches. No Docker Desktop or local AI runtime is required.
+Gate 1 • Bootstrap once
+Create D:/RekindGrid-v1 with web/, server/, spec/ and tests/. In Spring Initializr choose Maven, Java, Boot 4.2.0, JAR, Java 25 and group in.rekindgrid. Add Web MVC, Security, Validation, JDBC, PostgreSQL, Flyway and Actuator. Include PostgreSQL Flyway support. Commit the Maven Wrapper. Create the web folder with npm create vite@latest web -- --template react-ts once and lock all dependencies.
+Gate 2 • Isolate data
+Install PostgreSQL 17 on D with local connections only. Create separate rg_dev and rg_test databases and restricted users. Set SPRING_DATASOURCE_URL to jdbc:postgresql://localhost:5432/rg_dev plus SPRING_DATASOURCE_USERNAME and SPRING_DATASOURCE_PASSWORD in the process environment. Keep secrets outside Git. Refuse test cleanup unless the database is rg_test.
+Gate 3 • Verify the empty shell
+From server run .\mvnw.cmd verify then .\mvnw.cmd spring-boot:run. From web run npm ci then npm run dev. Configure Vite to proxy /api to localhost:8080. Verify GET /api/v1/session from localhost:5173. These commands target the planned repository, not the Python prototype.
+
+
+
+18|IMPLEMENTATION|Build by verified behaviour
+!AI can generate one small change at a time. Keep the scope stable by reviewing evidence after each change. The sequence below is based on dependencies, not a weekly schedule.
+01 • Identity and catalogue
+Implement V001–V004, fixture loader, session and role checks. Build S01–03 and S08–09. Verify passwords are hashed, a buyer cannot choose STAFF and all 24 units appear once. Demonstrate #111. Explain why the browser never receives password hashes.
+02 • Planner and cart
+Build S04–07. Keep guest IDs in sessionStorage only. On sign-in offer an explicit union with the buyer cart, revalidate and list any unavailable IDs before confirmation. Clear guest state on logout. Test deterministic ties, same-model failure, changed versions and the ₹77,000 example.
+03 • Reservation and payment
+Implement S10–16 with transaction tests before UI polish. Use two separate database connections and a barrier to start conflicting requests. Test success, decline, timeouts, duplicate clicks, stale offers and restart recovery. Explain why a cart is different from a reservation.
+04 • Staff and reporting
+Implement S17–20, event delivery, audit history and restricted report routes. Simulate two staff members packing the same order. Replay a duplicate event and prove the report total remains unchanged. Show the data timestamp and a stalled-worker recovery procedure.
+Reusable AI coding prompt
+Read RG-1.0 and the named acceptance IDs. Implement only the specified slice. List affected files and invariants first. Write failing tests, then code, then run tests. Preserve the API, existing data and migrations. Do not add services or packages without recording the reason. Report actual outputs and untested paths. Stop on any contract conflict.
+
+
+
+19|QUALITY GATES|What counts as complete
+!These are proposed release checks for the Java build. The seven previous Flask tests apply only to the prototype. Do not claim these results until the new tests actually run.
+Functional and integration
+Use the companion acceptance CSV. Run planner tests against the supplied fixture. Use PostgreSQL for locking tests. Run Playwright with two buyer contexts and one staff context. Cover reload, back, double submission and interrupted responses. Verify session refresh after login and logout.
+Reliability and measurement
+Seed a separate test database with 10,000 synthetic devices. On documented hardware warm up for 30 seconds, then run 10 virtual users for 2 minutes against catalogue and planner. Targets are p95 below 500 ms for reads and 800 ms for plans, unexpected errors below 1%. Record raw results and dataset. These are goals, not benchmarks.
+Critical race
+Send 20 different buyers to reserve #111 simultaneously. Require exactly one committed hold, 19 stock conflicts and zero leaked lines. Repeat 25 times with isolated fixtures. Race payment and expiry at the deadline. No device may be assigned to two active orders or released after payment.
+UX and accessibility
+At 320, 390, 768 and 1440 px verify no unintended horizontal scrolling. Test keyboard-only checkout, focus return after dialogs, visible labels, errors announced through live regions and 4.5:1 contrast for normal text. Do not announce every timer tick. Warn at one minute and expiry.
+Release evidence
+Keep build logs, test report, screenshots for all 20 frames, one short demo recording, migration history and a dependency inventory. Block release for stock corruption, unauthorized access, failing builds or any path that transfers real money.
+
+
+
+20|DELIVERY|Deploy without paying
+!The guaranteed no-hosting-bill path is local execution on your computer. A public preview is optional. Do not enter billing details, activate a trial or upgrade a plan as part of RG-1.0.
+Local release • required
+Run npm ci, npm run build and the configured test scripts. Copy web/dist contents to the JAR static resources during packaging. Run .\mvnw.cmd clean verify in server, launch the created JAR with java -jar and bind to 127.0.0.1. Keep PostgreSQL on loopback. Test direct refresh on /orders and ensure /api errors remain JSON. Back up with pg_dump and restore into an empty test database.
+Optional public preview
+Use one Render Free Docker web service and one Neon Free Postgres database only if both remain free without payment details. Bind the public profile to the assigned PORT, enable secure cookies, configure TLS database credentials as secrets and use synthetic records. Never store the database on the web service filesystem. Check quotas first. Disable public staff grants. Hosting providers can change terms.
+Known operational trade-offs
+Render Free sleeps after 15 idle minutes. On wake, run expiry cleanup before serving reservations. Free compute, build and transfer limits can suspend a demo. If hosting requires a card, use a local recording and repository README. No AWS, domain purchase or always-on promise.
+Interview walkthrough
+Show the ₹77,000 kit, lower the budget, demonstrate the losing buyer, approve a simulated order and advance it through fulfilment. Explain database locks, retry keys and duplicate event handling. Present measured results only. Keep the full prototype ZIP as a rollback reference.
+
+[('Spring Boot • Java and build requirements', 'https://docs.spring.io/spring-boot/system-requirements.html'), ('Spring Security • CSRF and SPA integration', 'https://docs.spring.io/spring-security/reference/servlet/exploits/csrf.html'), ('PostgreSQL 17 • row locks and deadlocks', 'https://www.postgresql.org/docs/17/explicit-locking.html'), ('PostgreSQL 17 • trigram search', 'https://www.postgresql.org/docs/17/pgtrgm.html'), ('React • supported documentation versions', 'https://react.dev/versions'), ('Vite • prerequisites and project creation', 'https://vite.dev/guide/'), ('Figma • Starter plan scope', 'https://help.figma.com/hc/en-us/articles/13838684089751-Starter-plan-overview'), ('Render • free service limits', 'https://render.com/docs/free'), ('Neon • Free database allowance', 'https://neon.com/pricing'), ('GitHub Pages • restrictions on e-commerce', 'https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits')]
