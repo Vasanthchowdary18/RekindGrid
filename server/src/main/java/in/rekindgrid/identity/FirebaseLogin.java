@@ -40,16 +40,24 @@ public class FirebaseLogin {
 
     Config config() { return config; }
 
-    String authenticate(String token) {
+    private Jwt verified(String token) {
         if (decoder==null) throw new Problem(503,"GOOGLE_DISABLED");
         try {
-            return buyer(decoder.decode(token));
+            return decoder.decode(token);
         } catch (JwtException | IllegalArgumentException e) {
             throw new Problem(401,"INVALID_GOOGLE_TOKEN");
         }
     }
 
-    String buyer(Jwt jwt) {
+    String authenticate(String token) {
+        return buyer(verified(token), null);
+    }
+
+    void link(String token, String currentEmail) {
+        buyer(verified(token), Objects.requireNonNull(currentEmail));
+    }
+
+    private String buyer(Jwt jwt, String currentEmail) {
         Instant now=Instant.now();
         if (!List.of(config.projectId()).equals(jwt.getAudience()) ||
             jwt.getExpiresAt()==null || !jwt.getExpiresAt().isAfter(now) ||
@@ -65,6 +73,20 @@ public class FirebaseLogin {
 
         String email=address.strip().toLowerCase(Locale.ROOT);
         String id=config.projectId()+":"+jwt.getSubject();
+        if (currentEmail != null) {
+            if (!currentEmail.equals(email)) throw new Problem(409,"GOOGLE_EMAIL_MISMATCH");
+            try {
+                int changed=db.sql("""
+                    UPDATE account SET firebase_id=?
+                    WHERE email=? AND role='BUYER' AND password_hash IS NOT NULL
+                      AND (firebase_id IS NULL OR firebase_id=?)
+                    """).params(id,email,id).update();
+                if (changed!=1) throw new Problem(409,"ACCOUNT_CONFLICT");
+            } catch (org.springframework.dao.DuplicateKeyException conflict) {
+                throw new Problem(409,"ACCOUNT_CONFLICT");
+            }
+            return email;
+        }
         db.sql("INSERT INTO account(id,email,firebase_id) VALUES (?,?,?) ON CONFLICT DO NOTHING")
             .params(UUID.randomUUID(),email,id).update();
         return db.sql("SELECT email FROM account WHERE firebase_id=? AND email=? AND role='BUYER'")

@@ -21,8 +21,9 @@ class OrderController {
     }
 
     record Reserve(@NotNull @PositiveOrZero Long cartVersion,
-                   @NotNull @Pattern(regexp="DEMO_PUNE|DEMO_HYD") String addressCode) {}
-    record Pay(@NotNull @Pattern(regexp="APPROVE|DECLINE") String outcome) {}
+                   @NotNull @Pattern(regexp=in.rekindgrid.Destination.ORDER) String addressCode) {}
+    record Pay(@NotNull @Pattern(regexp="APPROVE|DECLINE") String outcome,
+               @Pattern(regexp="UPI|CARD|NET_BANKING") String method) {}
     record Cancel(@NotNull @PositiveOrZero Long expectedVersion) {}
     record Move(@NotNull @PositiveOrZero Long expectedVersion,@NotBlank String nextStatus) {}
 
@@ -46,7 +47,7 @@ class OrderController {
     @PostMapping("/orders/{id}/attempts")
     ResponseEntity<Orders.Result> pay(Principal user,@PathVariable UUID id,
             @RequestHeader("Idempotency-Key") UUID key,@Valid @RequestBody Pay body) {
-        return checked(orders.pay(actors.require(user,"BUYER"),id,key,body.outcome()));
+        return checked(orders.pay(actors.require(user,"BUYER"),id,key,body.outcome(),body.method()));
     }
 
     @PostMapping("/orders/{id}/cancel")

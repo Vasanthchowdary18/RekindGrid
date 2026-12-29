@@ -67,12 +67,12 @@ class Orders implements ApplicationRunner {
             db.sql("""
                 INSERT INTO order_line(order_id,device_id,price_paise,snapshot_json)
                 SELECT ?,d.id,d.price_paise,jsonb_build_object('model',m.name,'cpu',m.cpu,'ramGb',d.ram_gb,
-                    'ssdGb',d.ssd_gb,'health',d.health,'grade',d.grade)
+                    'ssdGb',d.ssd_gb,'hddGb',d.hdd_gb,'health',d.health,'grade',d.grade)
                 FROM cart_item c JOIN device d ON d.id=c.device_id JOIN model m ON m.id=d.model_id
                 WHERE c.cart_id=?
                 """).params(id,cart.id()).update();
             int owned=db.sql("""
-                UPDATE device SET active_order_id=?,version=version+1 WHERE active_order_id IS NULL
+                UPDATE device SET active_order_id=?,version=version+1 WHERE listed AND active_order_id IS NULL
                 AND id IN (SELECT device_id FROM order_line WHERE order_id=?)
                 """).params(id,id).update();
             if (owned!=cart.items().size()) throw new Problem(409,"STOCK_CHANGED");
@@ -90,14 +90,16 @@ class Orders implements ApplicationRunner {
             .param(id).query(Lock.class).single();
     }
 
-    Result pay(UUID buyer,UUID id,UUID key,String outcome) {
-        return writes.run(() -> once(buyer,"pay",key,id+":"+outcome,() -> {
+    Result pay(UUID buyer,UUID id,UUID key,String outcome,String method) {
+        // Keep the original replay key for clients that omit the method.
+        String fingerprint=id+":"+outcome+(method==null?"":":"+method);
+        return writes.run(() -> once(buyer,"pay",key,fingerprint,() -> {
             Lock order=lock(id,buyer);
             if (order.status().equals("EXPIRED")) return new Result(id,"EXPIRED",null,null);
             if (!order.status().equals("HELD")) throw new Problem(409,"ORDER_CHANGED");
             if (order.expired()) return transition(id,"EXPIRED",null);
             UUID attempt=UUID.randomUUID();
-            db.sql("INSERT INTO attempt(id,order_id,outcome) VALUES (?,?,?)").params(attempt,id,outcome).update();
+            db.sql("INSERT INTO attempt(id,order_id,outcome,method) VALUES (?,?,?,?)").params(attempt,id,outcome,method==null?"DEMO":method).update();
             if (outcome.equals("APPROVE")) transition(id,"PAID",buyer);
             return new Result(id,outcome.equals("APPROVE")?"PAID":"HELD",attempt,outcome);
         }));

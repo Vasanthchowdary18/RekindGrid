@@ -6,6 +6,7 @@ export type Session = {
   csrfToken: string
 }
 export type Device = {
+  shopId?:number;shopName?:string;shopPin?:string;brand?:string; gpu?:string; os?:string; screen?:string; hddGb?:number
   id: number; model: string; cpu: string; ramGb: number; ssdGb: number
   health: number; grade: string; pricePaise: number; available: boolean
 }
@@ -51,11 +52,17 @@ export function useDevice(id: string) {
   return useQuery({queryKey:['passport',id], queryFn:({signal})=>read<Device>('devices/'+encodeURIComponent(id),signal)})
 }
 
-export async function write(path: 'accounts'|'session'|'session/google', token: string, credentials?: {email:string; password:string}|{idToken:string}) {
+export async function write(path: 'accounts'|'session'|'session/google'|'profile/google', token: string, credentials?: {email:string; password:string}|{idToken:string;password?:string}) {
   const response = await fetch('/api/v1/'+path,{
     method: credentials ? 'POST' : 'DELETE',
     headers: {'X-CSRF-TOKEN': token, 'Content-Type':'application/json'},
     body: JSON.stringify(credentials)
   })
   if (!response.ok) throw new ApiError(response.status)
+}
+
+export function specs(d:Device) {
+  const memory = d.ramGb ? d.ramGb+' GB RAM' : 'RAM unknown'
+  const drives = [d.ssdGb && d.ssdGb+' GB SSD', d.hddGb && d.hddGb+' GB HDD'].filter(Boolean)
+  return [memory, drives.join(' + ') || 'Storage unknown'].join(' · ')
 }

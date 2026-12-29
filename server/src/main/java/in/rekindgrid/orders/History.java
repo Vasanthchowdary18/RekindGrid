@@ -15,10 +15,11 @@ class History {
 
     record Summary(UUID id,String status,String addressCode,long totalPaise,long version,
                    OffsetDateTime createdAt,OffsetDateTime expiresAt,int deviceCount) {}
-    record Line(int id,String model,String cpu,int ramGb,int ssdGb,int health,String grade,long pricePaise) {}
+    record Line(int id,String model,String cpu,int ramGb,int ssdGb,int hddGb,int health,String grade,long pricePaise) {}
     record Event(long seq,String status,OffsetDateTime createdAt) {}
+    record Payment(UUID id,String method,String outcome,OffsetDateTime createdAt) {}
     record Detail(UUID id,String status,String addressCode,long totalPaise,long version,OffsetDateTime createdAt,
-                  OffsetDateTime expiresAt,OffsetDateTime serverTime,List<Line> lines,List<Event> events) {}
+                  OffsetDateTime expiresAt,OffsetDateTime serverTime,List<Line> lines,List<Event> events,List<Payment> payments) {}
 
     private static final String SELECT="""
         SELECT o.id,o.status::text AS status,o.demo_address AS address_code,o.total_paise,o.version,
@@ -44,14 +45,18 @@ class History {
         var order=query.query(Summary.class).optional().orElseThrow(() -> new Problem(404,"NOT_FOUND"));
         var lines=db.sql("""
             SELECT device_id AS id,snapshot_json->>'model' AS model,snapshot_json->>'cpu' AS cpu,
-                (snapshot_json->>'ramGb')::int AS ram_gb,(snapshot_json->>'ssdGb')::int AS ssd_gb,
+                (snapshot_json->>'ramGb')::int AS ram_gb,(snapshot_json->>'ssdGb')::int AS ssd_gb,coalesce((snapshot_json->>'hddGb')::int,0) AS hdd_gb,
                 (snapshot_json->>'health')::int AS health,snapshot_json->>'grade' AS grade,price_paise
             FROM order_line WHERE order_id=? ORDER BY price_paise,device_id
             """).param(id).query(Line.class).list();
         var events=db.sql("SELECT seq,status::text AS status,created_at FROM order_event WHERE order_id=? ORDER BY seq")
             .param(id).query(Event.class).list();
+        var payments=db.sql("""
+            SELECT id,method,outcome,created_at FROM attempt WHERE order_id=?
+            ORDER BY created_at DESC,id
+            """).param(id).query(Payment.class).list();
         OffsetDateTime now=db.sql("SELECT clock_timestamp()").query((rs,n)->rs.getObject(1,OffsetDateTime.class)).single();
         return new Detail(id,order.status(),order.addressCode(),order.totalPaise(),order.version(),order.createdAt(),
-            order.expiresAt(),now,lines,events);
+            order.expiresAt(),now,lines,events,payments);
     }
 }

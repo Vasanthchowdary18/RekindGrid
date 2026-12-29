@@ -52,7 +52,7 @@ try {
   await wait(p,'View details')
   await snap(p,'01')
   await p.locator('.hero a').first().click()
-  await wait(p,'Lowest price')
+  await wait(p,'available · Page')
   await p.locator('input[type=search]').fill('#111')
   await wait(p,'Latitude 5420')
   await snap(p,'02')
@@ -104,7 +104,7 @@ try {
   for(let i=0;i<30;i++){
     await p.keyboard.press('Tab')
     const tag=await p.evaluate(()=>document.activeElement.tagName)
-    if(tag==='SELECT'){await p.keyboard.press('ArrowDown');locationReached=true}
+    if(tag==='SELECT' && !locationReached){await p.keyboard.press('ArrowDown');locationReached=true}
     if(await p.evaluate(()=>document.activeElement.textContent==='Reserve for 10 minutes'))break
   }
   assert.ok(locationReached)
@@ -167,6 +167,7 @@ try {
   await b.goto(origin+'/devices/121')
   await click(b,'Add to cart')
   await click(b,'Continue to checkout →')
+  await b.getByLabel('Delivery PIN code').fill('523001')
   await click(b,'Reserve for 10 minutes')
   await wait(b,'Cancel reservation')
   await click(b,'Cancel reservation')

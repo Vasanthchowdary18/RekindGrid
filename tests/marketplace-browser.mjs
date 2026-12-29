@@ -1,0 +1,43 @@
+import {chromium} from 'playwright'
+import {origin,provision} from './support.mjs'
+import assert from 'node:assert/strict'
+
+const creds=await provision()
+const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true})
+try {
+  const page=await browser.newPage({viewport:{width:390,height:844}})
+  page.setDefaultTimeout(7000)
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  const button=name=>page.getByRole('button',{name,exact:true})
+  await page.goto(origin+'/login?next=/seller')
+  await page.getByLabel('Email',{exact:true}).fill(creds.email)
+  await page.getByLabel('Password',{exact:true}).fill(creds.password)
+  await button('Sign in').click()
+  await page.getByLabel('Shop name').fill('Test seller')
+  await page.getByLabel('Shop area').selectOption('523001')
+  await button('Create demo shop').click()
+  await page.getByText('List a laptop',{exact:true}).click()
+  for(const [name,value] of Object.entries({brand:'Dell',model:'Example',cpu:'Core i7',price:'40000',ram:'16',ssd:'512',health:'90'}))
+    await page.locator('input[name="'+name+'"]').fill(value)
+  await button('Publish one unit').click()
+  await page.getByRole('link',{name:/View listing/}).click()
+  await button('♡ Save').click()
+  await button('♥ Saved').waitFor()
+  await page.getByRole('link',{name:'Wishlist',exact:true}).click()
+  await page.getByText('Wishlist · 1',{exact:true}).waitFor()
+  await page.getByText('Recently viewed',{exact:true}).waitFor()
+  await page.getByText('Recommended for you',{exact:true}).waitFor()
+  await page.reload()
+  await page.getByText('Wishlist · 1',{exact:true}).waitFor()
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await button('Clear history').click()
+  await page.getByText('Recently viewed',{exact:true}).waitFor({state:'hidden'})
+  await button('♥ Saved').click()
+  await page.getByText('Wishlist · 0',{exact:true}).waitFor()
+  await page.goto(origin+'/seller')
+  await button('Pause listing').click()
+  await button('Relist laptop').waitFor()
+  assert.deepEqual(errors,[])
+  console.log('PASS: mobile seller onboarding, publish, wishlist persistence, recommendations, clear history and pause')
+} finally {await browser.close()}

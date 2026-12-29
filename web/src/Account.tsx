@@ -18,7 +18,7 @@ const registration = credentials.refine(v=>v.password===v.confirmation,
 export function Account({create=false}:{create?:boolean}) {
   const [params] = useSearchParams()
   const target = params.get('next') || '/'
-  const next = /^\/(?:devices(?:\/\d+)?|planner(?:\/result)?|cart|checkout|orders(?:\/[a-f0-9-]+(?:\/pay|\/receipt)?)?)?(?:\?.*)?$/.test(target) ? target : '/'
+  const next = /^\/(?:devices(?:\/\d+)?|planner(?:\/result)?|seller|wishlist|shops|profile|cart|checkout|orders(?:\/[a-f0-9-]+(?:\/pay|\/receipt)?)?)?(?:\?.*)?$/.test(target) ? target : '/'
   const suffix = '?next='+encodeURIComponent(next)
   const session = useSession()
   const navigate = useNavigate()
@@ -55,7 +55,7 @@ export function Account({create=false}:{create?:boolean}) {
         'auth/popup-closed-by-user':'Google sign-in was cancelled.',
         'auth/popup-blocked':'Allow pop-ups for this site and try again.',
         'auth/unauthorized-domain':'Ask the administrator to authorize this domain in Firebase.',
-        '409':'This email already has an account. Use your original sign-in method.',
+        '409':'This email already has an account. Sign in with your password, then open My profile to link Google.',
         '429':'Too many attempts. Wait one minute and try again.'
       } as Record<string,string>)[code] || 'Google sign-in failed. Try again or use email and password.')
     } finally { setGoogleBusy(false) }

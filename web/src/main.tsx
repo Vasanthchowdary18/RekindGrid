@@ -5,10 +5,13 @@ import { BrowserRouter, Routes, Route, Link, Outlet, useLocation, useNavigate } 
 import { CartPage, Checkout } from './Cart'
 import { Orders, Detail, ReportPage } from './Orders'
 import { setGuest } from './store'
+import { Profile } from './Profile'
 import { Account } from './Account'
-import { Home, Catalogue, Passport } from './Catalogue'
+import { Shops, Seller } from './Shops'
+import { Home, Catalogue, Passport, Wishlist } from './Catalogue'
 import { Planner, PlanResult } from './Planner'
 import { useSession, write } from './api'
+import { ShopSearch } from './ShopSearch'
 import './style.css'
 import './commerce.css'
 import styles from './Shell.module.css'
@@ -54,15 +57,17 @@ function App() {
   return <main>
     <header>
       <Link className={styles.brand} to="/"><strong><i/>RekindGrid</strong></Link>
-      <small>Simulation • No money moves</small>
+      {actor?.role!=='STAFF' && <ShopSearch/>}
       <nav className="actions">
         {actor?.role==='STAFF'?<>
           <Link to="/staff/orders">Queue</Link><Link to="/staff/report">Report</Link>
         </>:<>
           <Link to="/devices">Laptops</Link>
           <Link to="/planner">Lab planner</Link>
+          <Link to="/shops">Shops</Link>
+          <Link to="/wishlist">Wishlist</Link>
           <Link to="/cart">Cart</Link>
-          {actor && <Link to="/orders">My orders</Link>}
+          {actor && <><Link to="/profile">My profile</Link><Link to="/orders">My orders</Link></>}
         </>}
         {actor ? <>
           <span className={styles.email}>{actor.email}</span>
@@ -70,10 +75,12 @@ function App() {
         </> : <Link className="primary" to={'/login?next='+encodeURIComponent(location.pathname+location.search)}>Sign in</Link>}
       </nav>
     </header>
+    <p className="marketNote">Demo store · Historical prices · Simulated stock, condition and delivery · No money moves</p>
     {session.isError && <p role="alert">Session unavailable. <button onClick={()=>session.refetch()}>Reconnect</button></p>}
     {error && <p role="alert">{error}</p>}
     <Routes>
       <Route path="/" element={<Home/>}/>
+      <Route path="/shops" element={<Shops/>}/>
       <Route path="/devices" element={<Catalogue/>}/>
       <Route path="/devices/:id" element={<Passport/>}/>
       <Route path="/planner" element={<Planner/>}/>
@@ -82,6 +89,9 @@ function App() {
       <Route path="/login" element={<Account key="login"/>}/>
       <Route path="/cart" element={<CartPage/>}/>
       <Route element={<Protected role="BUYER"/>}>
+        <Route path="/seller" element={<Seller/>}/>
+        <Route path="/wishlist" element={<Wishlist/>}/>
+        <Route path="/profile" element={<Profile/>}/>
         <Route path="/checkout" element={<Checkout/>}/>
         <Route path="/orders" element={<Orders/>}/>
         <Route path="/orders/:id" element={<Detail/>}/>

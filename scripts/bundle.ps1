@@ -15,7 +15,7 @@ try {
         'release/evidence/load.*','release/evidence/metrics.json','release/evidence/restore.txt',
         'release/evidence/seed-load.sql','release/evidence/warmup.txt')
     $selected=@(Get-ChildItem -Path $patterns -File)
-    $selected+=Get-ChildItem server/src,web/src -Recurse -File -Include *.java,*.properties,*.sql,*.tsx,*.ts,*.css
+    $selected+=Get-ChildItem server/src,web/src -Recurse -File -Include *.java,*.json,*.properties,*.sql,*.tsx,*.ts,*.css
     foreach ($item in $selected) {
         $files+=$item.FullName.Substring($PWD.Path.Length+1).Replace('\','/')
     }

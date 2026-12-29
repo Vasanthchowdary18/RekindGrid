@@ -11,15 +11,15 @@ public class Carts {
     private final JdbcClient db;
     Carts(JdbcClient db) { this.db = db; }
 
-    public record Item(int id, String model, String cpu, int ramGb, int ssdGb, int health,
+    public record Item(int id, String model, String cpu, int ramGb, int ssdGb, int hddGb, int health,
                        String grade, long pricePaise, boolean available, long quotedPaise) {}
     public record Cart(long version, List<Item> items, long totalPaise) {}
     public record Locked(UUID id, List<Item> items, long totalPaise) {}
     private record Header(UUID id, long version) {}
 
     private static final String DETAILS = """
-        SELECT d.id,m.name AS model,m.cpu,d.ram_gb,d.ssd_gb,d.health,d.grade,d.price_paise,
-               d.active_order_id IS NULL AS available, c.quoted_paise
+        SELECT d.id,m.name AS model,m.cpu,d.ram_gb,d.ssd_gb,d.hdd_gb,d.health,d.grade,d.price_paise,
+               d.listed AND d.active_order_id IS NULL AS available, c.quoted_paise
         FROM cart_item c JOIN device d ON d.id=c.device_id JOIN model m ON m.id=d.model_id
         WHERE c.cart_id=? ORDER BY d.id
         """;
@@ -56,7 +56,7 @@ public class Carts {
         UUID cart = lock(buyer,version);
         if (!ids.isEmpty()) {
             var free = db.sql("""
-                SELECT id FROM device WHERE id IN (:ids) AND active_order_id IS NULL
+                SELECT id FROM device WHERE id IN (:ids) AND listed AND active_order_id IS NULL
                 ORDER BY id FOR UPDATE
                 """).param("ids",ids).query(Integer.class).list();
             var missing = ids.stream().filter(id -> !free.contains(id)).toList();

@@ -6,7 +6,8 @@ export const money = (paise:number) => '₹'+(paise/100).toLocaleString('en-IN',
 export const date = (value:string) => new Date(value).toLocaleString('en-IN',{
   timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'
 })+' IST'
-export const campus = (address:string) => address==='DEMO_PUNE'?'Pune demo campus':'Hyderabad demo campus'
+export { campus } from './Location'
+export type BuyerProfile={displayName:string;version:number;googleLinked:boolean;passwordEnabled:boolean;addresses:string[]}
 export type Line = Device & {quotedPaise?:number}
 export type Cart = {version:number;items:Line[];totalPaise:number}
 export type Summary = {
@@ -14,6 +15,7 @@ export type Summary = {
   totalPaise:number; expiresAt:string; addressCode:string
 }
 export type Order = Summary & {
+  payments:{id:string;method:string;outcome:string;createdAt:string}[]
   lines:Line[];serverTime:string;events:{seq:number;status:string;createdAt:string}[]
 }
 export type Result = {id:string;status:string;outcome?:string}

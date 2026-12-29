@@ -5,8 +5,15 @@ import { Lines, Notice } from './Cart'
 import { campus, date, money, paid, usePrivate, useShop, type Order, type Summary, type Result } from './store'
 
 const next:Record<string,string>={PAID:'PACKED',PACKED:'SHIPPED',SHIPPED:'DELIVERED'}
-function Status({value}:{value:string}) {
-  return <span className={'badge '+value}>{value.toLowerCase()}</span>
+function statusLabel(value:string,address='') {
+  if(address.startsWith('SHOP_')){
+    if(value==='SHIPPED')return 'ready for pickup'
+    if(value==='DELIVERED')return 'collected'
+  }
+  return value.toLowerCase()
+}
+function Status({value,address}:{value:string;address?:string}) {
+  return <span className={'badge '+value}>{statusLabel(value,address)}</span>
 }
 
 export function Orders({staff=false}:{staff?:boolean}) {
@@ -31,11 +38,38 @@ export function Orders({staff=false}:{staff?:boolean}) {
       <section className="orderList">{query.data.map(o=>
         <Link key={o.id} to={'/'+base+'/'+o.id+(!staff && o.status==='HELD'?'/pay':'')}>
           <div>#{o.id.slice(0,8)}<p>{date(o.createdAt)}</p></div>
-          <span>{o.deviceCount} {o.deviceCount===1?'device':'devices'}</span>
-          <b>{money(o.totalPaise)}</b><Status value={o.status}/>
+          <span>{o.addressCode.startsWith('SHOP_')?'Pickup':'Delivery'} · {o.deviceCount} {o.deviceCount===1?'device':'devices'}</span>
+          <b>{money(o.totalPaise)}</b><Status value={o.status} address={o.addressCode}/>
           <span>{!staff && o.status==='HELD'?'Resume':'Open'} →</span>
         </Link>)}</section>}
   </>
+}
+
+const methods:Record<string,string>={UPI:'UPI',CARD:'Debit or credit card',NET_BANKING:'Net banking',DEMO:'Demo payment'}
+
+function Tracking({order}:{order:Order}) {
+  const pickup=order.addressCode.startsWith('SHOP_')
+  const labels=pickup?['Payment confirmed','Packed','Ready for pickup','Collected']:
+    ['Payment confirmed','Packed','In transit','Delivered']
+  const current=paid.indexOf(order.status)
+  if(current<0)return null
+  const approved=order.payments.find(p=>p.outcome==='APPROVE')
+  const start=approved?.createdAt||order.createdAt
+  const eta=new Date(Date.parse(start)+(pickup?1:4)*86400000)
+  const remaining=eta.getTime()>Date.parse(order.serverTime)
+  return <section className="tracking">
+    <small>{pickup?'SHOP PICKUP':'HOME DELIVERY'} · SIMULATION</small>
+    <h3>{labels[current]}</h3>
+    {current<(pickup?2:3) && <p>{remaining?
+      'Estimated '+(pickup?'pickup':'delivery')+' by '+date(eta.toISOString()):
+      'Past the demo estimate. Awaiting a staff update.'}</p>}
+    <ol>{paid.map((status,i)=>{
+      const event=order.events.find(e=>e.status===status)
+      return <li key={status} className={i<=current?'done':''} aria-current={current===i?'step':undefined}>
+        <b>{labels[i]}</b><span>{event?date(event.createdAt):'Pending'}</span>
+      </li>
+    })}</ol>
+  </section>
 }
 
 function Payment({order,received,refresh}:{order:Order;received:number;refresh:()=>Promise<unknown>}) {
@@ -45,6 +79,7 @@ function Payment({order,received,refresh}:{order:Order;received:number;refresh:(
   const storage='payment:'+actor?.id+':'+order.id
   const [unknown,setUnknown]=useState(!!sessionStorage.getItem(storage))
   const [busy,setBusy]=useState(false)
+  const [method,setMethod]=useState('UPI')
   const [declined,setDeclined]=useState(false)
   const [error,setError]=useState<unknown>()
   const [now,setNow]=useState(Date.now)
@@ -75,7 +110,7 @@ function Payment({order,received,refresh}:{order:Order;received:number;refresh:(
     sessionStorage.setItem(storage,JSON.stringify({key,outcome}))
     try {
       const result=cancel?await send<Result>(path+'/cancel','POST',{expectedVersion:order.version}):
-        await send<Result>(path+'/attempts','POST',{outcome},key)
+        await send<Result>(path+'/attempts','POST',{outcome,method},key)
       sessionStorage.removeItem(storage)
       if(result.outcome==='DECLINE') setDeclined(true)
       await refresh()
@@ -92,6 +127,10 @@ function Payment({order,received,refresh}:{order:Order;received:number;refresh:(
   }
   return <aside className="bill">
     <small>PAYMENT SIMULATOR</small>
+    <label>Payment method<select disabled={unknown||busy||ended} value={method} onChange={e=>setMethod(e.target.value)}>
+      {Object.entries(methods).filter(([k])=>k!=='DEMO').map(([k,v])=><option key={k} value={k}>{v}</option>)}
+    </select></label>
+    <p>No money moves. No payment details are required.</p>
     <strong>{money(order.totalPaise)}</strong>
     <b>{Math.floor(left/60)}:{String(left%60).padStart(2,'0')} remaining</b>
     <span role="status">{ended?'Checking the final order status…':left<=60?'Less than a minute remains.':''}</span>
@@ -122,8 +161,10 @@ function Fulfil({order}:{order:Order}) {
   const [busy,setBusy]=useState(false)
   const navigate=useNavigate()
   const target=next[order.status]
+  const action=order.addressCode.startsWith('SHOP_') && target==='SHIPPED'?'ready for pickup':
+    order.addressCode.startsWith('SHOP_') && target==='DELIVERED'?'collected':target?.toLowerCase()
   async function advance() {
-    if(!target||busy||!confirm('Mark '+order.lines.map(l=>'#'+l.id).join(', ')+' as '+target.toLowerCase()+'?'))return
+    if(!target||busy||!confirm('Mark '+order.lines.map(l=>'#'+l.id).join(', ')+' as '+action+'?'))return
     setBusy(true)
     try {
       await send('staff/orders/'+order.id,'PATCH',{expectedVersion:order.version,nextStatus:target})
@@ -134,7 +175,7 @@ function Fulfil({order}:{order:Order}) {
     <strong>{campus(order.addressCode)}</strong>
     <p>Check each device ID before changing the order status.</p>
     {error?<Notice error={error} retry={()=>location.reload()}/>:target &&
-      <button className="primary" disabled={busy} onClick={advance}>Mark {target.toLowerCase()}</button>}
+      <button className="primary" disabled={busy} onClick={advance}>Mark {action}</button>}
     <Link to="/staff/orders">Return to queue</Link>
   </aside>
 }
@@ -143,6 +184,13 @@ export function Detail({staff=false,view='timeline'}:{staff?:boolean;view?:strin
   const {id}=useParams()
   const base=staff?'staff/orders':'orders'
   const query=usePrivate<Order>(base+'/'+id)
+  const live=!staff && ['PAID','PACKED','SHIPPED'].includes(query.data?.status||'')
+  const refetch=query.refetch
+  useEffect(()=>{
+    if(!live)return
+    const timer=setInterval(()=>{if(!document.hidden)void refetch()},15000)
+    return ()=>clearInterval(timer)
+  },[live,refetch])
   if(query.isError) return <><Notice error={query.error} retry={query.refetch}/><Link to={'/'+base}>Back to orders</Link></>
   if(query.isPending) return <p role="status">Loading order…</p>
   const order=query.data
@@ -154,12 +202,22 @@ export function Detail({staff=false,view='timeline'}:{staff?:boolean;view?:strin
       <h2>{staff?'Fulfilment check':pay?'Payment simulator':receipt?'Paid · simulated':'Order timeline'}</h2>
       <button disabled={query.isFetching} onClick={()=>query.refetch()}>Refresh status</button>
     </div>
-    <div className="split">
+    <div className={receipt?'split receipt':'split'}>
       <article>
-        <div className="bar"><strong>{money(order.totalPaise)}</strong><Status value={order.status}/></div>
+        <div className="bar"><strong>{money(order.totalPaise)}</strong><Status value={order.status} address={order.addressCode}/></div>
         <p>Order {order.id}</p>
         <p>{campus(order.addressCode)} · {date(order.createdAt)}</p>
+        <Tracking order={order}/>
         <Lines items={order.lines}/>
+        {order.payments.length>0 && <section className="transactions">
+          <h3>Payment history</h3>
+          {order.payments.map(p=><div key={p.id}>
+            <b>{methods[p.method]} · {p.outcome==='APPROVE'?'Approved':'Declined'} · {money(order.totalPaise)}</b>
+            <p>{date(p.createdAt)} · Reference {p.id}</p>
+          </div>)}
+          <p>Simulation only. This receipt has no monetary or tax value.</p>
+          {receipt && <button onClick={()=>window.print()}>Print receipt</button>}
+        </section>}
       </article>
       <div className="stack">
         {staff?<Fulfil order={order}/>:pay?<Payment key={order.id} order={order} received={query.dataUpdatedAt}
@@ -175,7 +233,7 @@ export function Detail({staff=false,view='timeline'}:{staff?:boolean;view?:strin
         </aside>}
         <article><h3>Order history</h3>
           <ol className="history">{order.events.map(event=><li key={event.seq}>
-            <b>{event.status.toLowerCase()}</b><p>{date(event.createdAt)}</p>
+            <b>{statusLabel(event.status,order.addressCode)}</b><p>{date(event.createdAt)}</p>
           </li>)}</ol>
         </article>
       </div>

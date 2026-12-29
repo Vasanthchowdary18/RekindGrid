@@ -1,3 +1,4 @@
+import { specs } from "./api"
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -156,7 +157,7 @@ function Quote({input,search}:{input:Requirements;search:string}) {
             'These are the lowest-priced available laptops that meet all your minimums.'}</p>
           {plan.items.map(u=><Link className={s.row} key={u.id} to={'/devices/'+u.id} state={{from:'/planner/result'+search}}>
             <Laptop id={u.id}/>
-            <div>#{u.id} · {u.model}<span>{u.cpu} · {u.ssdGb} GB SSD</span>
+            <div>#{u.id} · {u.model}<span>{u.cpu} · {specs(u)}</span>
               <span>✓ {u.ramGb} GB RAM &nbsp; ✓ {u.health}% battery health</span></div>
             <b>{money(u.pricePaise)}</b>
           </Link>)}

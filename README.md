@@ -2,7 +2,7 @@
 
 RekindGrid is a local demo store for choosing exact refurbished laptops, planning low-cost lab kits, reserving devices, simulating payment, and tracking staff fulfilment.
 
-The project follows the supplied RG-1.0 design kit in [`spec/`](spec/). It is a new Java and React application. The Flask prototype is a read-only reference and must remain untouched. The app uses synthetic inventory and simulated payments; it must never accept real payment credentials or real delivery addresses.
+The project follows the supplied RG-1.0 design kit in [`spec/`](spec/). It is a new Java and React application. The Flask prototype is a read-only reference and must remain untouched. The app combines historical catalog data with simulated inventory and payments; it must never accept real payment credentials or real delivery addresses.
 
 ## Open RekindGrid
 
@@ -49,6 +49,60 @@ excludes passwords, existing users, database contents and tool caches.
 - Work in small vertical slices and record evidence for completed acceptance IDs.
 - Resolve dependency versions once at the setup gate, then commit lockfiles and use reproducible installs.
 
+## Indian laptop catalogue
+
+The demo imports all 6,934 rows of the cleaned laptops.csv from
+[2025 Laptops in Indian Market](https://www.kaggle.com/datasets/kiiroisenkoxx/2025-laptops-in-indian-market-datasets)
+(CC0) alongside the 24 original devices. The projected fields are bundled
+in server/src/main/resources/laptops.json. IDs start at 2000000 in source
+order. Historical rupee prices are stored as paise. Hardware descriptions
+are unverified. Stock, cosmetic grade and battery condition are simulated.
+The isolated acceptance launcher uses --fixture-only for the original test data.
+
+Use 523001 for Ongole or pick another listed PIN. Choose shop pickup or
+enter a fictional flat number at Demo Residency. Independent Google Maps
+results are for discovery only. No shipment or real payment is made.
+
+## Discovery and local shops
+
+Sign in as a buyer to use /wishlist. Save up to 100 devices. The most
+recent 12 device visits are stored per buyer and can be cleared. Suggested
+items prioritize brand, memory and price using the latest saved device,
+falling back to the latest view. Search supports multiple terms across
+model, CPU, GPU, brand and OS, plus shop and condition filters.
+
+Open /shops to browse inventory by exact PIN. The ten sample shops use
+simulated assignments, independent of the Google Maps results.
+At /seller, a buyer can create one public demo shop and publish individual
+laptops. Use fictional names only. Only the owner can change prices or
+pause and relist available units. Pickup uses the existing area hubs.
+There is no seller verification, payment settlement or live delivery.
+
+With the isolated fixture server on port 8091, run the following from the
+repository root in PowerShell. These checks create test accounts and shops
+in rg_test and leave their new inventory paused.
+
+```powershell
+. .\tests\env.ps1
+node marketplace.mjs
+node marketplace-browser.mjs
+```
+
+## Simulated payments and tracking
+
+Choose UPI, card or net banking during a hold. Simulate a decline to retry
+or approve to open a printable demo receipt. Payment attempts retain their
+method and reference. No card numbers, bank information or UPI IDs are needed.
+
+Staff advance orders manually. Home deliveries move from packed to in
+transit to delivered. Pickup orders move from packed to ready for pickup
+to collected. The 1-day pickup and 4-day delivery estimates are illustrative.
+Open order details refresh every 15 seconds while visible.
+
+Run `node fulfilment.mjs` from the isolated test environment above to exercise
+payment retries, privacy and both fulfilment paths. This consumes two units
+in the test database.
+
 ## Optional Google sign-in
 
 Enable Google in Firebase Authentication and authorize `localhost` and
@@ -65,8 +119,11 @@ into `data/firebase.json` on your machine and restart the server.
 
 The launcher reads this Git-ignored file at startup. Use the web app
 configuration only. Keep service account credentials out of this file.
-Without the file, buyers can still use email and password. Existing
-password accounts must use their original sign-in method.
+Without the file, buyers can still use email and password. For an existing password account, sign in with the password first.
+Open My profile, enter the current password, click Link Google account,
+and select the matching verified Google email. Both sign-in methods then
+use the same buyer record. My profile also stores up to five fictional
+delivery or pickup destinations. The first is the default at checkout.
 
 ## Folders
 

@@ -96,6 +96,24 @@ class SessionController {
         establish(auth,request,response);
     }
 
+    record LinkGoogle(@NotBlank @Size(max=16000) String idToken,
+                      @NotBlank @Size(min=12,max=64) String password) {}
+
+    @PostMapping("/profile/google")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void linkGoogle(Authentication auth, @Valid @RequestBody LinkGoogle input, HttpServletRequest request) {
+        String email=auth.getName();
+        new Credentials(email,input.password()).checkLength();
+        throttle(email,request.getRemoteAddr());
+        try {
+            manager.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(email,input.password()));
+        } catch (AuthenticationException ex) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        firebase.link(input.idToken(),email);
+        synchronized (this) { attempts.remove("email:"+email); }
+    }
+
     @PostMapping("/session/google")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void google(@Valid @RequestBody GoogleToken input, HttpServletRequest request, HttpServletResponse response) {

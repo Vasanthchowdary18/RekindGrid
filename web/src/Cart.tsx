@@ -1,7 +1,9 @@
+import { specs } from "./api"
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError } from './api'
-import { campus, message, money, setGuest, useCart, useShop, type Line, type Result } from './store'
+import { LocationPicker, initialAddress } from "./Location"
+import { usePrivate, campus, type BuyerProfile, message, money, setGuest, useCart, useShop, type Line, type Result } from './store'
 
 export function Notice({error,retry}:{error:unknown;retry?:()=>void}) {
   return <div className="notice" role="alert">{message(error)} {retry && <button onClick={retry}>Retry</button>}
@@ -11,7 +13,7 @@ export function Notice({error,retry}:{error:unknown;retry?:()=>void}) {
 export function Lines({items,remove}:{items:Line[];remove?:(id:number)=>void}) {
   return <div>{items.map(d=><div className="item" key={d.id}>
     <div><Link to={'/devices/'+d.id}>#{d.id} · {d.model}</Link>
-      <p>{d.cpu} · {d.ramGb} GB RAM · {d.ssdGb} GB SSD</p>
+      <p>{d.cpu} · {specs(d)}</p>
       <small>{d.grade} · {d.health}% battery health</small>
       {d.available===false && <p role="alert">Unavailable</p>}
       {d.quotedPaise!=null && d.quotedPaise!==d.pricePaise && <p role="alert">Price changed from {money(d.quotedPaise)}</p>}
@@ -106,11 +108,16 @@ export function Checkout() {
   const navigate=useNavigate()
   const storage='reservation:'+actor?.id
   const [pending,setPending]=useState<Pending|null>(()=>JSON.parse(sessionStorage.getItem(storage)||'null'))
-  const [address,setAddress]=useState(pending?.addressCode??'DEMO_PUNE')
+  const profile=usePrivate<BuyerProfile>('profile')
+  const saved=profile.data?.addresses??[]
+  const [choice,setChoice]=useState<string>()
+  const selected=choice??saved[0]??''
+  const [manual,setManual]=useState(initialAddress)
+  const address=selected||manual
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState<unknown>()
   async function reserve() {
-    if(busy || (!pending && !cart)) return
+    if(busy || (!pending && (!cart || !address))) return
     const request=pending??{key:crypto.randomUUID(),cartVersion:cart!.version,addressCode:address}
     const {key,...body}=request
     setBusy(true)
@@ -143,12 +150,18 @@ export function Checkout() {
     <div className="split">
       <article><Lines items={cart!.items}/></article>
       <aside className="bill">
-        <label>Delivery location<select value={address} onChange={e=>setAddress(e.target.value)}>
-          {['DEMO_PUNE','DEMO_HYD'].map(a=><option value={a} key={a}>{campus(a)}</option>)}
-        </select></label>
+        {saved.length>0 && <label>Saved destinations
+          <select value={selected} onChange={e=>{setChoice(e.target.value);setManual(initialAddress())}}>
+            {saved.map(code=><option key={code} value={code}>{campus(code)}</option>)}
+            <option value="">Use another location</option>
+          </select>
+        </label>}
+        {profile.isPending ? <p>Loading destinations…</p> : selected ? <p>{campus(selected)}</p> : <LocationPicker onChange={setManual}/> }
+        <Link to="/profile">Manage destinations</Link>
+        {address && <p>{address.startsWith('SHOP_')?'Estimated pickup within 1 day':'Estimated delivery within 4 days'} after simulated payment. No delivery fee.</p>}
         <strong>{money(cart!.totalPaise)}</strong>
         <p>We’ll hold these exact devices for ten minutes. If you cancel or time runs out before simulated approval, they return to the catalogue.</p>
-        <button className="primary" disabled={busy} onClick={reserve}>{busy?'Reserving…':'Reserve for 10 minutes'}</button>
+        <button className="primary" disabled={busy||profile.isPending||!address} onClick={reserve}>{busy?'Reserving…':'Reserve for 10 minutes'}</button>
         <Link to="/cart">Edit cart</Link>
       </aside>
     </div>}
