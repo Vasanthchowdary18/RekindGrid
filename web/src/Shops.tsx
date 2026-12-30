@@ -5,7 +5,7 @@ import { read } from './api'
 import { areas } from './Location'
 import { message, money, usePrivate, useShop } from './store'
 
-type Shop={id:number;name:string;pin:string;units:number;demo:boolean}
+type Shop={id:number;name:string;pin:string;units:number;demo:boolean;approval:string}
 type Unit={id:number;model:string;cpu:string;pricePaise:number;listed:boolean;locked:boolean;version:number}
 type Dashboard={shops:Shop[];inventory:Unit[]}
 
@@ -84,11 +84,15 @@ export function Seller(){
       e.preventDefault()
       void save('',Object.fromEntries(new FormData(e.currentTarget)))
     }}>
-      <p>Your shop name and service area will appear publicly in this demo. Use a fictional shop name. One shop per account.</p>
+      <p>Your shop name and service area will appear publicly after staff approval in this demo. Use a fictional shop name. One shop per account.</p>
       <label>Shop name<input required maxLength={64} name="name" pattern=".*\S.*"/></label>
       <label>Shop area<select required name="pin"><option value="">Choose an area</option><Pins/></select></label>
       <button className="primary" disabled={busy}>Create demo shop</button>
-    </form>:<>
+    </form>:shop.approval!=='APPROVED'?<article>
+      <h3>{shop.approval==='PENDING'?'Awaiting staff approval':'Shop application declined'}</h3>
+      <p>{areas[shop.pin]} · {shop.pin}. Only approved shops can publish inventory.</p>
+      <button onClick={()=>dashboard.refetch()}>Refresh application</button>
+    </article>:<>
       <div className="bar"><b>{areas[shop.pin]} · {shop.pin}</b><Link to={'/devices?shop='+shop.id}>{shop.units} live listings →</Link></div>
       <details className="listingForm"><summary>List a laptop</summary>
         <form className="filters" onSubmit={e=>{

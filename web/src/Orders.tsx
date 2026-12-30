@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError } from './api'
+import { Aftercare } from './Operations'
 import { Lines, Notice } from './Cart'
 import { campus, date, money, paid, usePrivate, useShop, type Order, type Summary, type Result } from './store'
 
@@ -177,6 +178,7 @@ function Fulfil({order}:{order:Order}) {
     {error?<Notice error={error} retry={()=>location.reload()}/>:target &&
       <button className="primary" disabled={busy} onClick={advance}>Mark {action}</button>}
     <Link to="/staff/orders">Return to queue</Link>
+    <Link to="/staff/admin">Marketplace operations</Link>
   </aside>
 }
 
@@ -209,6 +211,7 @@ export function Detail({staff=false,view='timeline'}:{staff?:boolean;view?:strin
         <p>{campus(order.addressCode)} · {date(order.createdAt)}</p>
         <Tracking order={order}/>
         <Lines items={order.lines}/>
+        {!staff && order.status==='DELIVERED' && <Aftercare order={order}/>}
         {order.payments.length>0 && <section className="transactions">
           <h3>Payment history</h3>
           {order.payments.map(p=><div key={p.id}>

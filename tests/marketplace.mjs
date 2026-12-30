@@ -8,7 +8,14 @@ const path='profile/shop', library='profile/discovery'
 await seller.call(path,{name:'Sample workshop',pin:'523001'})
 const shop=(await seller.call(path)).shops[0]
 assert.equal(shop.pin,'523001')
+const admin=new Buyer()
+await admin.login(await provision(true))
+await buyer.call('staff/shops/'+shop.id,{state:'APPROVED'},403,'PATCH')
+assert.equal(shop.approval,'PENDING')
 const listing={brand:'Dell',model:'Testbook',cpu:'Core i5',ram:16,ssd:512,health:91,grade:'Excellent',price:32100}
+await seller.call(path+'/units',listing,403)
+await admin.call('staff/shops/'+shop.id,{state:'APPROVED'},200,'PATCH')
+await admin.call('staff/shops/'+shop.id,{state:'APPROVED'},409,'PATCH')
 const id=await seller.call(path+'/units',listing)
 const unit=path+'/units/'+id
 const details=await buyer.call('devices/'+id)

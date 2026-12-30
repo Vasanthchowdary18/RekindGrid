@@ -138,3 +138,9 @@ button[aria-pressed=true]{color:#123e34;background:#e9f3eb}
   body,main,article{background:white;width:100%;padding:0;border:none}
   .transactions,.item{break-inside:avoid}
 }
+
+.admin article{margin-top:14px}
+.admin button,.aftercare summary{margin-top:10px}
+.aftercare summary{cursor:pointer;font-weight:600}
+.aftercare textarea{display:block;width:100%;min-height:100px;font:inherit;border:1px solid #b3c4ba;border-radius:10px;padding:10px}
+@media print{.aftercare{display:none}}

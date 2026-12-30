@@ -4,6 +4,7 @@ import { specs } from "./api"
 import { Link, useParams, useSearchParams, useLocation } from 'react-router-dom'
 import { ApiError, useDevice, useDevices, type Device } from './api'
 
+import { Reviews } from './Operations'
 import { useDirectory } from './Shops'
 import { SaveLaptop, useDiscovery } from './Discovery'
 import { Add } from './Cart'
@@ -217,6 +218,7 @@ export function Passport() {
       </div>
     </div>
   </section>
+  <Reviews id={u.id}/>
   {u.brand && <Shelf title={'More from '+u.brand.toUpperCase()} filter={'brand='+encodeURIComponent(u.brand)} exclude={u.id}/>}
   </>
 }

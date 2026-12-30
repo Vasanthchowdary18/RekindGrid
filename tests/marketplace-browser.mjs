@@ -1,9 +1,9 @@
 import {chromium} from 'playwright'
-import {origin,provision} from './support.mjs'
+import {Buyer,origin,provision} from './support.mjs'
 import assert from 'node:assert/strict'
 
 const creds=await provision()
-const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true})
+const browser=await chromium.launch({executablePath:process.platform==='win32'?'C:/Program Files/Google/Chrome/Application/chrome.exe':undefined,headless:true})
 try {
   const page=await browser.newPage({viewport:{width:390,height:844}})
   page.setDefaultTimeout(7000)
@@ -17,6 +17,13 @@ try {
   await page.getByLabel('Shop name').fill('Test seller')
   await page.getByLabel('Shop area').selectOption('523001')
   await button('Create demo shop').click()
+  await page.getByText('Awaiting staff approval').waitFor()
+  const admin=new Buyer(),seller=new Buyer()
+  await admin.login(await provision(true))
+  await seller.login(creds)
+  const shop=(await seller.call('profile/shop')).shops[0]
+  await admin.call('staff/shops/'+shop.id,{state:'APPROVED'},200,'PATCH')
+  await button('Refresh application').click()
   await page.getByText('List a laptop',{exact:true}).click()
   for(const [name,value] of Object.entries({brand:'Dell',model:'Example',cpu:'Core i7',price:'40000',ram:'16',ssd:'512',health:'90'}))
     await page.locator('input[name="'+name+'"]').fill(value)

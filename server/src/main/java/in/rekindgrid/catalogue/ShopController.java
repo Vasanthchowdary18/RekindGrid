@@ -18,7 +18,7 @@ class ShopController {
     private final JdbcClient db;
     ShopController(Actors actors,JdbcClient db) { this.actors=actors; this.db=db; }
 
-    record Shop(int id, String name, String pin, long units, boolean demo) {}
+    record Shop(int id, String name, String pin, long units, boolean demo,String approval) {}
     record Registration(@NotBlank @Size(max=64) String name,@NotNull @Pattern(regexp=Destination.PIN) String pin) {}
     record Unit(int id,String model,String cpu,long pricePaise,boolean listed,boolean locked,long version) {}
     record Dashboard(List<Shop> shops,List<Unit> inventory) {}
@@ -31,13 +31,13 @@ class ShopController {
                   @NotNull @PositiveOrZero Long version) {}
 
     private static final String SHOPS="""
-        SELECT s.id,s.name,s.pin,count(d.id) AS units,s.owner_id IS NULL AS demo
+        SELECT s.id,s.name,s.pin,count(d.id) AS units,s.owner_id IS NULL AS demo,s.approval
         FROM shop s LEFT JOIN device d ON d.shop_id=s.id AND d.listed AND d.active_order_id IS NULL
         """;
 
     @GetMapping("/shops")
     List<Shop> directory() {
-        return db.sql(SHOPS+" GROUP BY s.id ORDER BY s.name,s.id").query(Shop.class).list();
+        return db.sql(SHOPS+" WHERE s.approval='APPROVED' GROUP BY s.id ORDER BY s.name,s.id").query(Shop.class).list();
     }
 
     @GetMapping("/profile/shop")
@@ -64,7 +64,7 @@ class ShopController {
     @Transactional
     @PostMapping("/profile/shop/units")
     int publish(Principal user,@Valid @RequestBody Listing input) {
-        int shop=db.sql("SELECT id FROM shop WHERE owner_id=?")
+        int shop=db.sql("SELECT id FROM shop WHERE owner_id=? AND approval='APPROVED'")
             .param(actors.require(user,"BUYER")).query(Integer.class).optional()
             .orElseThrow(()->new Problem(403,"SHOP_REQUIRED"));
         String model=input.brand().strip()+" "+input.model().strip();
@@ -82,7 +82,7 @@ class ShopController {
     boolean change(Principal user,@PathVariable int id,@Valid @RequestBody Change input) {
         int n=db.sql("""
             UPDATE device d SET price_paise=?,listed=?,version=d.version+1
-            FROM shop s WHERE s.id=d.shop_id AND s.owner_id=? AND d.id=?
+            FROM shop s WHERE s.id=d.shop_id AND s.owner_id=? AND s.approval='APPROVED' AND d.id=?
                 AND d.active_order_id IS NULL AND d.version=?
             """).params(input.price()*100,input.listed(),actors.require(user,"BUYER"),id,input.version()).update();
         if (n!=1) throw new Problem(409,"STOCK_CHANGED");

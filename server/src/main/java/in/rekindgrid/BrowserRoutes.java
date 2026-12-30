@@ -7,6 +7,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 class BrowserRoutes {
     @GetMapping({"/","/devices","/devices/{id}","/planner","/planner/result","/cart","/login","/register",
         "/shops","/seller","/wishlist","/profile","/checkout","/orders","/orders/{id}","/orders/{id}/pay","/orders/{id}/receipt",
-        "/staff/orders","/staff/orders/{id}","/staff/report"})
+        "/staff/admin","/staff/orders","/staff/orders/{id}","/staff/report"})
     String index() { return "forward:/index.html"; }
 }

@@ -23,6 +23,7 @@ export const paid = ['PAID','PACKED','SHIPPED','DELIVERED']
 export function message(e:unknown) {
   if (!(e instanceof ApiError)) return 'Connection interrupted. Check your connection and try again.'
   const reason:Record<string,string> = {
+    ALREADY_PROCESSED:'Already processed. Refresh to see the current status.',
     CART_CHANGED:'Your cart changed elsewhere. Review the latest selection.',
     STOCK_CHANGED:'Stock or price changed for '+e.ids.map(id=>'#'+id).join(', ')+'. Review your cart.',
     ORDER_CHANGED:'This order changed. Review its latest status.',

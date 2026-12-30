@@ -5,6 +5,7 @@ import { BrowserRouter, Routes, Route, Link, Outlet, useLocation, useNavigate } 
 import { CartPage, Checkout } from './Cart'
 import { Orders, Detail, ReportPage } from './Orders'
 import { setGuest } from './store'
+import { Admin } from './Operations'
 import { Profile } from './Profile'
 import { Account } from './Account'
 import { Shops, Seller } from './Shops'
@@ -60,7 +61,7 @@ function App() {
       {actor?.role!=='STAFF' && <ShopSearch/>}
       <nav className="actions">
         {actor?.role==='STAFF'?<>
-          <Link to="/staff/orders">Queue</Link><Link to="/staff/report">Report</Link>
+          <Link to="/staff/admin">Admin</Link><Link to="/staff/orders">Queue</Link><Link to="/staff/report">Report</Link>
         </>:<>
           <Link to="/devices">Laptops</Link>
           <Link to="/planner">Lab planner</Link>
@@ -99,6 +100,7 @@ function App() {
         <Route path="/orders/:id/receipt" element={<Detail view="receipt"/>}/>
       </Route>
       <Route element={<Protected role="STAFF"/>}>
+        <Route path="/staff/admin" element={<Admin/>}/>
         <Route path="/staff/orders" element={<Orders staff/>}/>
         <Route path="/staff/orders/:id" element={<Detail staff/>}/>
         <Route path="/staff/report" element={<ReportPage/>}/>
