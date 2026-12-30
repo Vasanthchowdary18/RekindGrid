@@ -3,7 +3,7 @@ Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
     if ($PWD.Drive.Name -ne 'D') { throw 'Package the project on D.' }
     $zip=Join-Path $PWD 'release\RekindGrid-1.0.0.zip'
-    $files=@('.gitignore','Open RekindGrid.cmd','README.md','server/.gitattributes',
+    $files=@('.gitignore','.gitattributes','.dockerignore','Dockerfile','compose.yaml','deploy/init.sh','.github/workflows/verify.yml','Open RekindGrid.cmd','README.md','server/.gitattributes',
         'server/.mvn/wrapper/maven-wrapper.properties','server/mvnw','server/mvnw.cmd',
         'server/pom.xml','web/index.html','web/tsconfig.json','web/vite.config.ts',
         'web/package.json','web/package-lock.json','tests/package.json','tests/package-lock.json',

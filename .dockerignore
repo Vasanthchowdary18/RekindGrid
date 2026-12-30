@@ -1,0 +1,5 @@
+**
+!server/
+!server/target/
+!server/target/rg-1.0/
+!server/target/rg-1.0/rekindgrid-1.0.0.jar

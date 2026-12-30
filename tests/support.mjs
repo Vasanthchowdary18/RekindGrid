@@ -5,7 +5,7 @@ export const origin='http://127.0.0.1:8091'
 export function sql(statement) {
   assert.equal(process.env.PGDATABASE,'rg_test')
   assert.equal(process.env.PGUSER,'rg_test')
-  return execFileSync('psql.exe',['-X','-qAt','-w','-h','127.0.0.1','-p','5432','-U','rg_test','-d','rg_test','-v','ON_ERROR_STOP=1'],{input:statement,encoding:'utf8'}).trim()
+  return execFileSync(process.platform==='win32'?'psql.exe':'psql',['-X','-qAt','-w','-h','127.0.0.1','-p','5432','-U','rg_test','-d','rg_test','-v','ON_ERROR_STOP=1'],{input:statement,encoding:'utf8'}).trim()
 }
 export const key=()=>crypto.randomUUID()
 export const sleep=ms=>new Promise(r=>setTimeout(r,ms))

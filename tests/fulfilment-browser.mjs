@@ -8,7 +8,7 @@ await buyer.login(creds)
 const unit=(await buyer.call('devices?size=1')).items[0]
 const cart=await buyer.cart([unit.id])
 const order=await buyer.reserve(cart.version,key(),201,'SHOP_523001')
-const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true})
+const browser=await chromium.launch({executablePath:process.platform==='win32'?'C:/Program Files/Google/Chrome/Application/chrome.exe':undefined,headless:true})
 try {
   const page=await browser.newPage({viewport:{width:390,height:844}})
   page.setDefaultTimeout(8000)

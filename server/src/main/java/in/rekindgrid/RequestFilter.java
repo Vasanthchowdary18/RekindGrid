@@ -21,6 +21,8 @@ class RequestFilter extends OncePerRequestFilter {
         req.setAttribute("requestId",id);
         res.setHeader("X-Request-ID",id);
         res.setHeader("Content-Security-Policy","default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none';"+firebase.policy());
+        res.setHeader("Referrer-Policy","same-origin");
+        res.setHeader("Permissions-Policy","camera=(), microphone=(), geolocation=()");
         boolean api=req.getRequestURI().startsWith("/api/");
         res.setHeader("Cache-Control",req.getRequestURI().startsWith("/assets/")?
             "public,max-age=31536000,immutable":"private,no-store");

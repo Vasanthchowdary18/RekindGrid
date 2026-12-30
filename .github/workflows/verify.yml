@@ -1,0 +1,77 @@
+name: Verify and package RekindGrid
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: rg_test
+          POSTGRES_DB: rg_test
+          POSTGRES_PASSWORD: ${{ github.run_id }}-ephemeral
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rg_test" --health-interval 5s
+          --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build store
+        run: |
+          npm ci --prefix web
+          npm run build --prefix web
+          (cd server && ./mvnw -B -ntp clean package)
+          npm ci --prefix tests
+          (cd tests && npx playwright install --with-deps chromium)
+      - name: Verify the isolated database and browser flows
+        env:
+          PGUSER: rg_test
+          PGDATABASE: rg_test
+          PGPASSWORD: ${{ github.run_id }}-ephemeral
+          SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:5432/rg_test
+          SPRING_DATASOURCE_USERNAME: rg_test
+          SPRING_DATASOURCE_PASSWORD: ${{ github.run_id }}-ephemeral
+        run: |
+          java -jar server/target/rg-1.0/rekindgrid-1.0.0.jar --spring.profiles.active=demo --server.port=8091 --fixture-only > "$RUNNER_TEMP/store.log" 2>&1 &
+          app=$!
+          trap 'kill "$app" || true' EXIT
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://127.0.0.1:8091/actuator/health
+          cd tests
+          mkdir -p results
+          node security.mjs
+          # Isolate the deliberate login throttling test from subsequent browser logins.
+          kill "$app"
+          wait "$app" || true
+          java -jar ../server/target/rg-1.0/rekindgrid-1.0.0.jar --spring.profiles.active=demo --server.port=8091 --fixture-only > "$RUNNER_TEMP/flows.log" 2>&1 &
+          app=$!
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://127.0.0.1:8091/actuator/health
+          node profile.mjs
+          node marketplace.mjs
+          node operations.mjs
+          node fulfilment.mjs
+          node marketplace-browser.mjs
+          node fulfilment-browser.mjs
+          node operations-browser.mjs
+      - name: Validate packaging
+        run: |
+          DB_ADMIN_PASSWORD=validation DB_APP_PASSWORD=placeholder docker compose config -q
+          docker build -t rekindgrid:verified .
+          sha256sum server/target/rg-1.0/rekindgrid-1.0.0.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rekindgrid-${{ github.sha }}
+          path: server/target/rg-1.0/rekindgrid-1.0.0.jar
+          if-no-files-found: error
+          retention-days: 3

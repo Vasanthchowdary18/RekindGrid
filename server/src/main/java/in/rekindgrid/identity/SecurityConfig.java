@@ -55,7 +55,8 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.GET,"/","/index.html","/assets/**","/devices","/devices/*",
                     "/planner","/planner/result","/cart","/login","/register","/shops","/seller","/wishlist","/profile","/checkout","/orders","/orders/**").permitAll()
                 .requestMatchers("/staff/**").hasRole("STAFF")
-                .requestMatchers(HttpMethod.GET, "/api/v1/session", "/api/v1/devices", "/api/v1/devices/*").permitAll()
+                .requestMatchers(HttpMethod.GET,"/actuator/health").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/session", "/api/v1/devices", "/api/v1/devices/*", "/api/v1/shops", "/api/v1/reviews/*").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/accounts", "/api/v1/session", "/api/v1/session/google", "/api/v1/plans").permitAll()
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/session").authenticated()
                 .requestMatchers("/api/v1/staff/**").hasRole("STAFF")

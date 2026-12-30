@@ -103,6 +103,24 @@ Run `node fulfilment.mjs` from the isolated test environment above to exercise
 payment retries, privacy and both fulfilment paths. This consumes two units
 in the test database.
 
+## Staff operations and after-sales support
+
+Sign in as staff and open [Admin](http://127.0.0.1:8080/staff/admin).
+The local operator file is private and must stay out of source control.
+Existing shops retain approval. New shops remain private until approved.
+Rejection is final in this demo. Staff can hide public reviews and process
+whole-order returns. Only a buyer with a delivered order can leave one
+review per unit or request one return for that order. Product pages show
+the latest 30 visible reviews for the model and processor.
+
+Approve a request before confirming physical receipt and simulating the
+refund. The original gross sale stays in the report. The dashboard shows
+refunded totals separately. Returned units remain unavailable. No money moves.
+The dashboard shows up to 100 entries per queue.
+
+See [Release and container instructions](docs/deployment.md) for the
+manual verification workflow, local container setup and operating limits.
+
 ## Optional Google sign-in
 
 Enable Google in Firebase Authentication and authorize `localhost` and
